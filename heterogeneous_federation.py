@@ -15,13 +15,13 @@ realistic, seed-controlled partition and a Monte-Carlo evaluation:
   * ``monte_carlo``           -- repeats the experiment over partitions + DP noise draws
                                  and returns mean +/- 95% CI for the reported metrics.
 
-For these (partition/frailty) experiments the inference is reused from the notebook's
-``distributed_survival_analysis`` via dependency injection (``survival_fn``) -- the module
-only feeds it a more realistic partition and aggregates repeated runs. This requires the two
-small edits in ``clinical_trials.ipynb`` that make that function (a) respect an externally
-supplied ``Hospital`` column (``use_existing_partition=True``) and (b) read its RNG seed from
-``kwargs['seed']``. For those experiments the DP calibration is unchanged: the Cox global
-sensitivity ``Delta = 2 * B_theta * max|x|`` is independent of center size.
+For these (partition/frailty) experiments the inference is reused from
+``dpsl.distributed_survival_analysis`` -- the module only feeds it a more realistic
+partition and aggregates repeated runs. It relies on two behaviours of that function:
+(a) it respects an externally supplied ``Hospital`` column (``use_existing_partition=True``)
+and (b) it reads its RNG seed from ``kwargs['seed']``. For those experiments the DP
+calibration is unchanged: the Cox global sensitivity ``Delta = 2 * B_theta * max|x|`` is
+independent of center size.
 
 Section 4 adds MULTIVARIATE-ADJUSTED inference (test the treatment effect *adjusting for*
 confounders), which the base function does not support, so it is implemented here:
@@ -45,6 +45,8 @@ import scipy.stats
 import networkx as nx
 from scipy.special import expit
 from lifelines import CoxPHFitter
+
+from dpsl import distributed_survival_analysis
 
 
 # --------------------------------------------------------------------------------------
@@ -298,7 +300,6 @@ def _ci95(x: np.ndarray) -> tuple[float, float, float]:
 
 def monte_carlo(
     df: pd.DataFrame,
-    survival_fn,
     num_hospitals: int,
     epsilon: float,
     covariate: str,
@@ -320,9 +321,9 @@ def monte_carlo(
     """Run the distributed MLE experiment ``n_reps`` times over independent partitions
     and DP-noise draws, returning tidy mean/CI rows for each reported metric.
 
-    ``survival_fn`` is the notebook's ``distributed_survival_analysis`` (injected so this
-    module never duplicates the method). It is called with ``use_existing_partition=True``,
-    ``plot=False`` and a per-rep ``seed`` so both the partition and the Laplace noise vary.
+    The inference is ``dpsl.distributed_survival_analysis``, called with
+    ``use_existing_partition=True``, ``plot=False`` and a per-rep ``seed`` so both the
+    partition and the Laplace noise vary.
     """
     if alternative is None:
         alternative = np.log(0.5) * np.ones(1)
@@ -337,7 +338,7 @@ def monte_carlo(
             time_col=time_col, event_col=event_col,
             site_frailty_sd=site_frailty_sd, seed=seed, **assign_kwargs,
         )
-        out = survival_fn(
+        out = distributed_survival_analysis(
             part, num_hospitals=num_hospitals, G=G, epsilon=epsilon,
             alpha=alpha, beta=1 - alpha, covariate=covariate,
             time_col=time_col, event_col=event_col, alternative=alternative,
