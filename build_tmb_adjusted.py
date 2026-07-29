@@ -1,13 +1,15 @@
 import sys, os, json, warnings; warnings.filterwarnings("ignore")
-os.chdir("/Users/marios/ASU Dropbox/Marios Papachristou/Apps/Overleaf/Differentially Private Distributed Inference - IJDS Submission (Temp)/code")
+# Run from the repo root regardless of where the script is invoked from:
+# the data and figure paths below are relative to it.
+os.chdir(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.getcwd())
 import matplotlib; matplotlib.use("Agg")
 import numpy as np, pandas as pd, networkx as nx
 from lifelines import CoxPHFitter, KaplanMeierFitter
 import heterogeneous_federation as hf
-nb = json.load(open("clinical_trials.ipynb")); ns = {}
-exec("".join(nb["cells"][1]["source"]), ns)
-plt, sns, palette = ns["plt"], ns["sns"], ns["palette"]
+import matplotlib.pyplot as plt, seaborn as sns
+from dpsl import PALETTE as palette, apply_style
+apply_style()
 
 # ---- prepare the Samstein et al. (2019) TMB cohort ----
 def load_tmb_adjusted():
