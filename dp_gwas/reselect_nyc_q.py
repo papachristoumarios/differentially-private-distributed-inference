@@ -4,6 +4,7 @@ threshold depends on q. Usage:  code/.venv_dp/bin/python code/dp_gwas/reselect_n
 Then rebuild the figure with build_nyc_region_figure.py."""
 import sys, json
 import numpy as np
+from stats import bh_reject
 
 BASE = "/private/tmp/claude-501/-Users-marios-ASU-Dropbox-Marios-Papachristou-Apps-Overleaf-Differentially-Private-Distributed-Inference---IJDS-Submission--Temp-/b04e2929-f4bf-444f-b021-23121baa2e36/scratchpad/"
 RAW = BASE + "nyc_region_raw.json"
@@ -14,10 +15,6 @@ S = json.load(open(RAW))
 PV, CAUSAL, LINKED, EPS = S["pv"], S["causal"], S["linked"], S["eps"]
 NR = len(CAUSAL)
 
-def bh_reject(pv, q):
-    pv = np.asarray(pv); m = len(pv); ps = np.sort(pv)
-    ok = np.where(ps <= (np.arange(1, m + 1) / m) * q)[0]
-    return (pv <= ps[ok.max()]) if ok.size else np.zeros(m, bool)
 
 def pf(pv, ic, il, q):
     sel = bh_reject(pv, q); ic = np.asarray(ic, bool); il = np.asarray(il, bool)

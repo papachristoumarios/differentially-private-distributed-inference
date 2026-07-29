@@ -17,6 +17,7 @@ sys.path.insert(0, os.getcwd())
 import numpy as np, pandas as pd
 import dp_gwas_core as C
 import region_skat as RS
+from stats import bh_reject
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--quick", action="store_true")
@@ -90,11 +91,6 @@ def region_linked(G_std, regions, causal_idx, causal_region_set):
         linked[ri] = bool(((block.T @ Cc) ** 2 > R2_LINK).any())
     return linked
 
-def bh_reject(pv, q):
-    """Benjamini-Hochberg: reject the regions with the largest p-value threshold p_(k) <= (k/m) q."""
-    m = len(pv); ps = np.sort(pv)
-    ok = np.where(ps <= (np.arange(1, m + 1) / m) * q)[0]
-    return (pv <= ps[ok.max()]) if ok.size else np.zeros(m, bool)
 
 
 def evaluate(centers, regions, is_causal_region, is_linked, topology, hosp, rep, q_fdr):

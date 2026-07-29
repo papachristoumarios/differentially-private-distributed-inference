@@ -12,6 +12,7 @@ sys.path.insert(0, os.getcwd())
 import numpy as np
 import dp_gwas_core as C
 import region_skat as RS
+from stats import bh_reject
 
 ap = argparse.ArgumentParser(); ap.add_argument("--quick", action="store_true"); args = ap.parse_args()
 N_MAX   = 6000 if args.quick else 25000
@@ -31,10 +32,6 @@ def sim_genotypes(seed):
         blocks.append(d["G_std"]); mafs.append(d["mafs"]); regions.append(np.arange(off, off+d["G_std"].shape[1])); off += d["G_std"].shape[1]
     return np.hstack(blocks), np.concatenate(mafs), regions
 
-def bh_reject(pv, q):
-    m = len(pv); ps = np.sort(pv)
-    ok = np.where(ps <= (np.arange(1, m + 1) / m) * q)[0]
-    return (pv <= ps[ok.max()]) if ok.size else np.zeros(m, bool)
 
 def phenotype(G, regions, h2_max, seed):
     """Six associated regions with GRADED per-region heritability linspace(H2_FLOOR, h2_max);
