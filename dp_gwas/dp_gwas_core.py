@@ -223,13 +223,18 @@ def score_stats_precompute(y: np.ndarray, binary: bool = False) -> dict:
         sigma2 = float(np.var(y_centered))
         if sigma2 <= 0.0:
             sigma2 = 1e-12
-        return {"binary": False, "n": n, "y_centered": y_centered, "sigma2": sigma2}
+        # `r` is the per-individual residual whose weighted genotype product is the
+        # per-individual contribution to the raw score d_m = sum_j g*_jm r_j; `den_scale`
+        # is the denominator of the score statistic Lambda_m = d_m^2 / (2 n den_scale).
+        return {"binary": False, "n": n, "y_centered": y_centered, "sigma2": sigma2,
+                "r": y_centered, "den_scale": sigma2}
     mu0 = float(y.mean())
     w = mu0 * (1.0 - mu0)
     if w <= 0.0:
         w = 1e-12
     resid = y - mu0
-    return {"binary": True, "n": n, "resid": resid, "w": w}
+    return {"binary": True, "n": n, "resid": resid, "w": w,
+            "r": resid, "den_scale": w}
 
 
 def _score_stats_from_precomputed(G_std: np.ndarray, pre: dict) -> np.ndarray:
@@ -258,8 +263,108 @@ def compute_score_stats(
 
 
 def sensitivity_score_stat(n_i: int, binary: bool = False, n_snps: int = 1, n_centers: int = 1) -> float:
+    # LEGACY (incorrect): a per-SNP scalar with a hard-coded lambda_max and no accounting
+    # for the fact that one individual perturbs all M coordinates of the released score
+    # vector. Kept only so the pre-fix figures can be reproduced via sensitivity_mode="legacy".
     lambda_max = 32.7
     return 3 * np.log(n_i) * lambda_max / n_i
+
+
+def per_individual_scores(G_std: np.ndarray, pre: dict) -> np.ndarray:
+    """Per-individual contributions V[j, m] = g*_{jm} r_j to the raw score vector
+    d_m = sum_j V[j, m]. Linear in individuals, so releasing d has a bounded global
+    L1-sensitivity once each row V[j, :] is L1-clipped (cf. the Cox derivation, where
+    the per-individual score contribution is bounded and the sensitivity is deterministic)."""
+    r = np.asarray(pre["r"], dtype=np.float64)
+    return G_std * r[:, None]
+
+
+def clip_l1_rows(V: np.ndarray, clip_c1: float) -> tuple[np.ndarray, float]:
+    """Row-wise L1 clip: scale row j by min(1, C1/||V_j||_1) so every individual's
+    contribution has L1 norm <= C1. Returns the clipped matrix and the fraction of
+    rows that were actually clipped (reported so the calibration is auditable)."""
+    norms = np.abs(V).sum(axis=1)
+    frac = float(np.mean(norms > clip_c1)) if V.shape[0] else 0.0
+    factor = np.minimum(1.0, clip_c1 / np.maximum(norms, 1e-12))
+    return V * factor[:, None], frac
+
+
+def clipped_score_vector(G_std: np.ndarray, pre: dict, clip_c1: float) -> tuple[np.ndarray, float]:
+    """Clipped raw score vector d in R^M with global L1-sensitivity 2*clip_c1."""
+    V = per_individual_scores(G_std, pre)
+    Vc, frac = clip_l1_rows(V, clip_c1)
+    return Vc.sum(axis=0), frac
+
+
+def sensitivity_score_l1(clip_c1: float) -> float:
+    """Deterministic L1-sensitivity of the clipped score vector: replacing one
+    individual changes d = sum_j clip(V_j) by at most ||clip(V_j)||_1 + ||clip(V_j')||_1
+    <= 2*clip_c1. Independent of n_i and of M -- the whole point of clipping."""
+    return 2.0 * float(clip_c1)
+
+
+def noise_aware_null_pvalues(
+    agg_stat: np.ndarray,
+    d_clean: list[np.ndarray],
+    den: list[float],
+    noise_scale: float,
+    K: int,
+    n_centers: int,
+    debias: bool,
+    n_null: int = 2_000_000,
+    seed: int = 0,
+    chunk: int = 500_000,
+) -> tuple[np.ndarray, np.ndarray]:
+    r"""Right-tail p-values of the aggregated statistic under a null that KNOWS about the
+    DP noise.
+
+    Without privacy, 2 * sum_i Lambda_i ~ chi2_{n_centers} because each per-center score is
+    ~N(0, Var) under H0 so Lambda_i ~ (1/2) chi2_1. The Laplace mechanism replaces d_i by
+    d_i + L_i with L_i ~ Laplace(noise_scale), and the released statistic is
+    Lambda_i = max((d_i + L_i)^2 - 2 noise_scale^2, 0) / den_i averaged over the K rounds.
+    The squared-Laplace term is not chi2, so the chi2 tail is anti-conservative and FDR
+    explodes. Here we instead Monte-Carlo the null of S = sum_i mean_k Lambda_{i,k} from the
+    *exact* mechanism: draw the genetic null d_i ~ N(0, v_i) once per sample (v_i estimated
+    robustly from the clipped clean scores, so it already reflects clipping), add K fresh
+    Laplace draws, and form the same debiased statistic. Because every SNP shares the same
+    mechanism parameters (noise_scale, den_i, v_i), one pooled null of size n_null calibrates
+    all SNPs and can be pushed to the depth a genome-wide alpha needs.
+    """
+    # Robust per-center genetic-null variance of a single coordinate d_{i,m} under H0.
+    v = []
+    for i in range(n_centers):
+        dc = np.asarray(d_clean[i], dtype=np.float64)
+        if dc.size >= 20:
+            mad = np.median(np.abs(dc - np.median(dc)))
+            vi = (1.4826 * mad) ** 2
+        else:
+            vi = 0.0
+        # Fall back to / floor at the theoretical H0 variance den_i/2 when MAD is degenerate.
+        v.append(max(vi, 0.5 * float(den[i]) * 1e-6) if vi > 0 else 0.5 * float(den[i]))
+
+    rng = np.random.default_rng(seed)
+    null = np.empty(int(n_null), dtype=np.float64)
+    filled = 0
+    while filled < n_null:
+        b = int(min(chunk, n_null - filled))
+        S = np.zeros(b, dtype=np.float64)
+        for i in range(n_centers):
+            d_i = rng.normal(0.0, np.sqrt(v[i]), b)          # one genetic-null draw per sample
+            acc = np.zeros(b, dtype=np.float64)
+            for _k in range(K):
+                x = (d_i + rng.laplace(0.0, noise_scale, b)) ** 2
+                if debias:
+                    x = np.maximum(x - 2.0 * noise_scale ** 2, 0.0)
+                acc += x / den[i]
+            S += acc / K
+        null[filled:filled + b] = S
+        filled += b
+    null.sort()
+
+    # Right-tail p-value with add-one smoothing (never returns exactly 0).
+    idx = np.searchsorted(null, np.asarray(agg_stat, dtype=np.float64), side="left")
+    pvalues = (n_null - idx + 1.0) / (n_null + 1.0)
+    return pvalues, null
 
 def log_belief_init(log_llr: np.ndarray) -> np.ndarray:
     M = len(log_llr)
@@ -481,6 +586,9 @@ class DPGWASResult:
     pvalues_am: np.ndarray
     belief_trace: list
     converged_at: int
+    clip_c1: float | None = None
+    clip_fraction: float = 0.0
+    sensitivity: float | None = None
 
 
 def run_dp_gwas_mle(
@@ -498,6 +606,13 @@ def run_dp_gwas_mle(
     snp_chunk_size: int | None = None,
     convergence_tv_max_snps: int | None = None,
     mode: str = "mle",
+    sensitivity_mode: str = "l1_clip",
+    clip_c1: float | None = None,
+    clip_quantile: float = 0.95,
+    debias: bool = True,
+    noise_aware_null: bool = True,
+    n_null: int = 2_000_000,
+    null_seed: int = 0,
     **kwargs
 ) -> DPGWASResult:
     n_centers = len(centers_data)
@@ -516,13 +631,41 @@ def run_dp_gwas_mle(
         T = min(T, 500)
 
     min_ni = min(c["G_std"].shape[0] for c in centers_data)
-    
-    sensitivities = [
-        sensitivity_score_stat(min_ni, binary=binary_trait, n_snps=M, n_centers=n_centers)
-        for c in centers_data
-    ]
-
     pres = [score_stats_precompute(c["y"], binary_trait) for c in centers_data]
+
+    # -----------------------------------------------------------------------
+    # Global L1-sensitivity of the released per-SNP score vector d in R^M.
+    # V_{jm} = g*_{jm} r_j, so ||V_j||_1 = |r_j| * ||g*_j||_1 (no M x M matrix needed).
+    # Clipping every individual to ||V_j||_1 <= C1 makes Delta_1 = 2*C1 deterministic and
+    # n-/M-independent, so a single Laplace release of d is pure epsilon-DP; everything
+    # downstream (squaring -> Lambda, belief init, p-values) is post-processing.
+    # -----------------------------------------------------------------------
+    g_l1   = [np.abs(c["G_std"]).sum(axis=1) for c in centers_data]              # ||g*_j||_1
+    row_l1 = [np.abs(pres[i]["r"]) * g_l1[i] for i in range(n_centers)]          # ||V_j||_1
+
+    if sensitivity_mode == "l1_clip":
+        if clip_c1 is None:
+            pooled = np.concatenate(row_l1) if n_centers else np.array([1.0])
+            clip_c1_val = max(float(np.quantile(pooled, clip_quantile)), 1e-12)
+        else:
+            clip_c1_val = float(clip_c1)
+        delta = sensitivity_score_l1(clip_c1_val)                                # 2*C1
+        factor = [np.minimum(1.0, clip_c1_val / np.maximum(row_l1[i], 1e-12))
+                  for i in range(n_centers)]
+        clip_fraction = (float(np.mean(np.concatenate(
+            [row_l1[i] > clip_c1_val for i in range(n_centers)]))) if n_centers else 0.0)
+    elif sensitivity_mode == "legacy":
+        clip_c1_val = None
+        delta = sensitivity_score_stat(min_ni, binary=binary_trait, n_snps=M, n_centers=n_centers)
+        factor = [np.ones(pres[i]["n"]) for i in range(n_centers)]
+        clip_fraction = 0.0
+    else:
+        raise ValueError(f"Unknown sensitivity_mode: {sensitivity_mode!r}")
+
+    # Clipped residual weights, so the clipped raw score is d[:, m] = G_std[:, m]^T (factor*r).
+    rweight = [factor[i] * pres[i]["r"] for i in range(n_centers)]
+    den = [2.0 * pres[i]["n"] * pres[i]["den_scale"] for i in range(n_centers)]
+    noise_scale = 0.0 if not np.isfinite(epsilon) else delta * K * n_states / epsilon
 
     chunk_size = M if snp_chunk_size is None else int(snp_chunk_size)
     if chunk_size < 1:
@@ -534,35 +677,40 @@ def run_dp_gwas_mle(
     noisy_stat_sum = np.zeros(M, dtype=np.float64)
     gm_accum = np.zeros((M, n_states), dtype=np.float64)
     log_prob_am_merged = np.empty((M, n_states), dtype=np.float64)
+    d_clean_full = np.zeros((n_centers, M), dtype=np.float64)   # noiseless clipped scores (for the null)
 
     for j0 in range(0, M, chunk_size):
         j1 = min(j0 + chunk_size, M)
         sl = slice(j0, j1)
         B = j1 - j0
 
-        llr_block = np.stack(
-            [
-                _score_stats_from_precomputed(centers_data[ic]["G_std"][:, sl], pres[ic])
-                for ic in range(n_centers)
-            ],
+        # Clipped raw score vector d_i over this SNP block (deterministic; noise added per k).
+        d_block = np.stack(
+            [centers_data[ic]["G_std"][:, sl].T @ rweight[ic] for ic in range(n_centers)],
             axis=0,
         )
+        d_clean_full[:, sl] = d_block
 
         am_chunk: np.ndarray | None = None
         for k in range(K):
             rng_k = np.random.default_rng(seed * 10000 + k)
             belief_rows = []
             noisy_chunk = np.zeros(B, dtype=np.float64)
-            for i, cdata in enumerate(centers_data):
-                delta_i = sensitivities[i]
-                noise_scale = delta_i * K * n_states / epsilon
-                llr_i = llr_block[i]
-                noisy_chunk += llr_i + rng_k.laplace(0.0, noise_scale, B)
-                lb_i = log_belief_init(llr_i)
-                lb_noisy = laplace_noise_log_belief(
-                    lb_i, delta_i, epsilon, n_states, K, rng_k
-                )
-                belief_rows.append(lb_noisy)
+            for i in range(n_centers):
+                # Single Laplace release of the score vector (L1-sensitivity delta = 2*C1).
+                # The statistic Lambda and the belief are BOTH post-processing of this one
+                # release -- no second, budget-doubling noise draw on the belief.
+                d_noisy = d_block[i]
+                if noise_scale > 0.0:
+                    d_noisy = d_noisy + rng_k.laplace(0.0, noise_scale, B)
+                lam = d_noisy ** 2
+                if debias and noise_scale > 0.0:
+                    # E[Lap(b)^2] = 2 b^2; subtract it so E[Lambda-tilde] tracks the true Lambda
+                    # (otherwise the additive noise inflates every SNP and destroys FDR control).
+                    lam = np.maximum(lam - 2.0 * noise_scale ** 2, 0.0)
+                lam = lam / den[i]
+                noisy_chunk += lam
+                belief_rows.append(log_belief_init(lam))
 
             noisy_stat_sum[sl] += noisy_chunk
             belief_tensor = np.stack(belief_rows, axis=0)
@@ -593,11 +741,20 @@ def run_dp_gwas_mle(
 
     # -----------------------------------------------------------------------
     # Stage 1: calibrated p-values
-    # Under H0: 2 * sum_i Lambda_i ~ chi2_{n_centers}
+    # Without privacy: 2 * sum_i Lambda_i ~ chi2_{n_centers}. With the DP Laplace noise the
+    # released statistic carries a squared-Laplace term that is NOT chi2, so that tail is
+    # anti-conservative (FDR blows up). When noise is present we instead calibrate against a
+    # Monte-Carlo null drawn from the exact mechanism (noise_aware_null_pvalues).
     # -----------------------------------------------------------------------
     agg_stat = noisy_stat_sum / float(K)
-    chi2_agg = np.clip(2.0 * agg_stat, 0.0, None)
-    pvalues = chi2.sf(chi2_agg, df=n_centers)
+    if noise_aware_null and noise_scale > 0.0:
+        pvalues, _ = noise_aware_null_pvalues(
+            agg_stat, [d_clean_full[i] for i in range(n_centers)], den,
+            noise_scale, K, n_centers, debias, n_null=n_null, seed=null_seed,
+        )
+    else:
+        chi2_agg = np.clip(2.0 * agg_stat, 0.0, None)
+        pvalues = chi2.sf(chi2_agg, df=n_centers)
 
     # -----------------------------------------------------------------------
     # Stage 2: GM and AM belief aggregation
@@ -634,6 +791,9 @@ def run_dp_gwas_mle(
         pvalues_am=None,
         belief_trace=belief_trace,
         converged_at=converged_at,
+        clip_c1=clip_c1_val,
+        clip_fraction=clip_fraction,
+        sensitivity=float(delta),
     )
 
 def evaluate_gwas(

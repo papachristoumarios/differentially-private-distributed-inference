@@ -1,0 +1,76 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## What this is
+
+Research code for **differentially private, distributed (federated) GWAS** and distributed survival analysis. There is no application or test suite — everything runs as experiment drivers that produce PDF figures for a paper.
+
+- `dp_gwas/` — the federated GWAS simulation package (msprime-based).
+- `clinical_trials.ipynb` — standalone notebook reproducing the survival / clinical-trials figures.
+- `heterogeneous_federation.py` — realistic non-i.i.d. federation for the survival study (see below).
+- `plot_nyc.py` — one-off helper that renders NYC borough boundaries (requires `geopandas`, not in `requirements.txt`; fetches data over the network).
+
+## Setup & running
+
+```bash
+python -m venv .venv && source .venv/bin/activate
+pip install -U pip && pip install -r requirements.txt   # + jupyter for the notebook
+```
+
+Run the GWAS driver **from inside `dp_gwas/`** — default paths (`../figures`, `../datasets/...`) are relative to that directory:
+
+```bash
+cd dp_gwas
+python run_experiment_msprime.py                 # full suite → ../figures/*.pdf
+python run_experiment_msprime.py --experiments regular   # simulated experiments only (no dataset needed)
+python run_experiment_msprime.py --experiments nyc       # needs ../datasets/nyc_hospitals_w_organizations.csv
+```
+
+Flags: `--output_dir` (`../figures`), `--n_reps` (`5`), `--epsilon` (`1.0`), `--experiments` (`all|regular|nyc`). `run_experiment_msprime.sh` is a SLURM batch wrapper (64 CPUs, conda env `dp-social-learning`). There is no lint/test/build step; "running" means executing an experiment and inspecting the emitted figures.
+
+`msprime` needs a C toolchain; on failure use conda-forge's `msprime`.
+
+## Architecture
+
+Two files carry the whole GWAS pipeline:
+
+- **`dp_gwas/dp_gwas_core.py`** — the algorithm library (no experiment logic). Pipeline: `simulate_msprime_gwas_data` generates haplotypes/genotypes with a causal locus → `split_data_across_centers` shards subjects across federated centers → each center computes local **score statistics** (`compute_score_stats`, precompute via `score_stats_precompute`) which become log-likelihood ratios. The distributed inference is a **log-linear opinion pooling** iteration: beliefs are stored in log space (states = {null, causal} per SNP), updated by `log_linear_update*` which left-multiplies by a doubly-stochastic communication matrix `A` and renormalizes with `logsumexp`. Privacy is added by `laplace_noise_log_belief` (Laplace mechanism, scale `= sensitivity · K · n_states / epsilon`; sensitivity from `sensitivity_score_stat`). `run_dp_gwas_mle` is the top-level driver returning a `DPGWASResult`; `centralized_gwas`, `single_center_gwas`, and `run_rizk_baseline` are comparison baselines.
+- **`dp_gwas/run_experiment_msprime.py`** — experiment definitions only. Each `expN_*` function runs one figure's worth of Monte Carlo reps and calls `run_dp_gwas_mle`/baselines from the core, then plots. `run_experiments` dispatches by the `--experiments` flag; `regular` = `exp1`–`exp12` (simulated), `nyc` = `exp13` (real hospital federation). When adding an experiment, define `expN_*` and register it in `run_experiments`.
+
+**Communication topologies** (`make_adjacency`): `complete`, `ring`, `star`, `scale-free`, `small-world`, `random` (all made doubly-stochastic via Metropolis-Hastings / Sinkhorn), plus geographic `knn`/`county`/`organization` (via `build_geographic_adjacency`, needs a `hospitals` kwarg with coordinates). Convergence horizon `T` defaults to a bound derived from the spectral gap of `A`.
+
+Note: `make_adjacency` has a duplicate `elif topology == 'star'` branch — the first `star` case wins; the second is dead code.
+
+## Heterogeneous federation experiment (survival study)
+
+`heterogeneous_federation.py` replaces the notebook's homogeneous `df.index % num_hospitals`
+split with a realistic non-i.i.d. partition and a Monte-Carlo evaluation. For the
+partition/frailty experiments it does **not** re-implement the inference — the notebook's
+`distributed_survival_analysis` is passed in (`survival_fn=...`) and driven with two
+backward-compatible kwargs added to that function: `use_existing_partition=True` (respect an
+externally supplied `Hospital` column) and `seed=...` (was a hard-coded `np.random.seed(0)`;
+now varies the DP noise per rep).
+
+- `sample_bed_sizes` — unequal center sizes from real hospital bed counts (`nyc_hospitals_w_organizations.csv`, same table the GWAS uses).
+- `assign_hospitals` — size-weighted, covariate-shifted assignment (`stratify_by`, `heterogeneity` in 0..1), done within each treatment arm so no center goes single-arm; optional per-site baseline frailty (`site_frailty_sd`) and per-site censoring windows.
+- `stratified_centralized_cox` — the correct benchmark under per-site baselines (naive pooled vs `strata=['Hospital']`).
+- `monte_carlo` — repeats over partitions + noise and returns mean/95%-CI for `tvd_gm/tvd_am/tvd_count/type_1_gm/type_2_am`.
+
+**Multivariate-adjusted inference is now the MAIN §4.1 analysis** (treatment effect *adjusting for* age/CD4/Karnofsky/weight/prior-ART/race/sex); the treatment-only regime moved to appendix EC.10.2. Implemented here since the base function can't do it:
+- `adjusted_belief_exchange` — per-center **composite** adjusted treatment-effect LRT (full vs reduced Cox) → the full belief exchange (GM/AM/two-threshold + TVD). Drives the combined `figures/clinical_trials_adjusted.pdf` (main-text Figure 2) and the adjusted Figure-3 heterogeneity panels.
+- `adjusted_treatment_llr` / `adjusted_distributed_survival` — the *signed* plug-in LLR used for the confounding demo (`figures/adjusted_confounding.pdf`); `generate_confounded_cox` is its semi-synthetic generator (unadjusted federated conclusion flips as confounding grows, adjusted holds).
+
+**Sensitivity of the composite path (`adjusted_belief_exchange` / `adjusted_power_curve`) is bounded by a FIXED-C STATISTIC CLIP**, NOT by the parameter bound and NOT by a data-dependent per-patient influence quantile. Each center releases `Lambda_i^clip = sign(Lambda_i)*min(|Lambda_i|, C)` with `C = CLIP_C` a module constant chosen a priori (currently `2.0`), giving a deterministic worst-case sensitivity `Delta = 2*C` and Laplace scale `2C*K*|Theta|/eps` (the code's `scale = 2.0*num_runs*num_hypotheses*delta/eps` with `delta = C` yields exactly this). This is DELIBERATE: it is rigorous (no data-dependent calibration) but ~5x noisier than the earlier per-patient-influence clip, so the clinical test reaches non-private power only near **eps≈30–50** (was ≈3). Do NOT "restore" the per-patient-influence `_cox_pll_loo_influence` calibration thinking the weaker utility is a regression — it is the accepted price of a worst-case guarantee (user decision, 2026-07-25). Covariate adjustment is still free (the clip caps `Lambda_i^clip` however it is computed). The confounding demo (`adjusted_distributed_survival`, signed plug-in LLR) keeps its own a-priori `Delta = 2*|theta_alt|` treatment-term bound and is unaffected. The last notebook cells regenerate the adjusted paper figures (they run last, superseding the treatment-only cells above).
+
+The heterogeneity notebook cells drive this and emit `figures/heterogeneous_{partition,privacy_utility,site_frailty}.pdf`.
+Key finding baked into the framing: run to consensus, log-linear pooling recovers the
+partition-invariant *sum* of per-center log-likelihood ratios, so size/case-mix heterogeneity
+does not degrade the estimate (privacy-utility curves coincide); the heterogeneity that *does*
+matter is per-site baseline hazards, where naive pooling is biased but the method — being
+implicitly center-stratified — is not. The fixed clip sensitivity `Delta = 2*C` is a constant,
+so heterogeneous center sizes do not change the DP calibration.
+
+## Data
+
+`datasets/` holds real inputs (NYC hospitals CSV, US hospital locations/edges, MSKCC TMB study, IHAC meta). `datasets.zip` (~550 MB) and `datasets/` are gitignored-adjacent large artifacts — do not commit them. Figures land in `figures/` at the repo root by default.

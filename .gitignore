@@ -127,3 +127,6 @@ dmypy.json
 
 # Pyre type checker
 .pyre/
+
+# isolated venv for running dp_gwas experiments (Claude)
+.venv_dp/
