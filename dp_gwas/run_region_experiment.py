@@ -5,7 +5,9 @@ support Remark (statistic-level noise) in the appendix.
 """
 import os, sys, warnings
 warnings.filterwarnings("ignore")
-os.chdir("/Users/marios/ASU Dropbox/Marios Papachristou/Apps/Overleaf/Differentially Private Distributed Inference - IJDS Submission (Temp)/code/dp_gwas")
+# Experiment drivers run from inside dp_gwas/ -- ../figures and ../datasets
+# are relative to it (see CLAUDE.md).
+os.chdir(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.getcwd())
 import numpy as np
 import matplotlib; matplotlib.use("Agg")

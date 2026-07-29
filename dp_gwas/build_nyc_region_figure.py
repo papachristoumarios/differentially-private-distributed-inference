@@ -6,7 +6,9 @@ import matplotlib; matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import seaborn as sns
 
-BASE = "/Users/marios/ASU Dropbox/Marios Papachristou/Apps/Overleaf/Differentially Private Distributed Inference - IJDS Submission (Temp)"
+# Overleaf project root (two levels up from dp_gwas/): figures are written
+# straight into its log-linear/figures/.
+BASE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 S = json.load(open("/private/tmp/claude-501/-Users-marios-ASU-Dropbox-Marios-Papachristou-Apps-Overleaf-Differentially-Private-Distributed-Inference---IJDS-Submission--Temp-/b04e2929-f4bf-444f-b021-23121baa2e36/scratchpad/nyc_region.json"))
 summ, cfg = S["summary"], S["config"]
 EPS = cfg["eps"]

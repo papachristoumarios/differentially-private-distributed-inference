@@ -12,7 +12,9 @@ Run:  code/.venv_dp/bin/python code/dp_gwas/run_nyc_region_experiment.py [--quic
 """
 import os, sys, warnings, json, argparse
 warnings.filterwarnings("ignore")
-os.chdir("/Users/marios/ASU Dropbox/Marios Papachristou/Apps/Overleaf/Differentially Private Distributed Inference - IJDS Submission (Temp)/code/dp_gwas")
+# Experiment drivers run from inside dp_gwas/ -- ../figures and ../datasets
+# are relative to it (see CLAUDE.md).
+os.chdir(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.getcwd())
 import numpy as np, pandas as pd
 import dp_gwas_core as C
