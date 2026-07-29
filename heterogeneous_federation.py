@@ -1,39 +1,4 @@
 """Heterogeneous multicenter federation for the distributed survival analysis.
-
-The main-text clinical-trials simulation partitions a single real dataset across
-centers with a homogeneous round-robin split (``df.index % num_hospitals``), so
-every center is a statistically identical i.i.d. slice and "distributed == centralized"
-holds almost by construction. This module replaces that idealization with a
-realistic, seed-controlled partition and a Monte-Carlo evaluation:
-
-  * ``sample_bed_sizes``      -- unequal center sizes drawn from real hospital bed counts.
-  * ``assign_hospitals``      -- covariate-shifted, size-weighted assignment (each center
-                                 sees a different subpopulation), with optional per-site
-                                 baseline-hazard frailty and per-site administrative censoring.
-  * ``stratified_centralized_cox`` -- the correct ground-truth benchmark under per-site
-                                 baseline heterogeneity (Cox stratified by center).
-  * ``monte_carlo``           -- repeats the experiment over partitions + DP noise draws
-                                 and returns mean +/- 95% CI for the reported metrics.
-
-For these (partition/frailty) experiments the inference is reused from
-``dpsl.distributed_survival_analysis`` -- the module only feeds it a more realistic
-partition and aggregates repeated runs. It relies on two behaviours of that function:
-(a) it respects an externally supplied ``Hospital`` column (``use_existing_partition=True``)
-and (b) it reads its RNG seed from ``kwargs['seed']``. For those experiments the DP
-calibration is unchanged: the Cox global sensitivity ``Delta = 2 * B_theta * max|x|`` is
-independent of center size.
-
-Section 4 adds MULTIVARIATE-ADJUSTED inference (test the treatment effect *adjusting for*
-confounders), which the base function does not support, so it is implemented here:
-
-  * ``adjusted_treatment_llr`` / ``adjusted_distributed_survival`` -- the local statistic is
-    the signed treatment-effect log-likelihood ratio of the multivariate Cox model with the
-    nuisance coefficients plugged in at their full-model MLE; it feeds the same belief
-    exchange. The DP sensitivity generalizes to ``Delta = 2 * sum_j B_{x_j} B_{theta_j}``
-    (a conservative bound; see the function docstring).
-  * ``generate_confounded_cox`` -- semi-synthetic confounding-by-indication generator with a
-    known treatment effect, used to show the unadjusted federated conclusion flips under
-    confounding while the adjusted one holds.
 """
 
 from __future__ import annotations
@@ -90,7 +55,7 @@ def _target_counts(sizes: np.ndarray, total: int) -> np.ndarray:
 def _blended_order(cov: np.ndarray, heterogeneity: float, rng: np.random.Generator) -> np.ndarray:
     """Order indices by a blend of the covariate rank and pure noise.
 
-    ``heterogeneity == 0`` -> i.i.d. random order (homogeneous centers, the old behavior).
+    ``heterogeneity == 0`` -> i.i.d. random order (homogeneous centers).
     ``heterogeneity == 1`` -> sort strictly by the covariate (maximal covariate shift:
     the first center gets the lowest-covariate patients, the last the highest).
     """
@@ -145,7 +110,7 @@ def assign_hospitals(
     ----------
     hospital_sizes  : relative center sizes (e.g. bed counts). ``None`` -> equal sizes.
     stratify_by     : column that drives covariate shift across centers (e.g. ``'age'``).
-                      ``None`` -> i.i.d. assignment (homogeneous, matches the old split).
+                      ``None`` -> i.i.d. assignment (homogeneous centers).
     heterogeneity   : 0..1 knob interpolating i.i.d. (0) to full covariate blocking (1).
     arm_col         : treatment-indicator column. If given, the size-weighted,
                       covariate-shifted assignment is done *within each arm*, so every
@@ -537,8 +502,8 @@ def adjusted_belief_exchange(
     if llr_delta is not None:
         llr, delta = np.asarray(llr_delta[0], dtype=float), float(llr_delta[1])
     else:
-        # Per-center composite LRT with the clipped-influence global sensitivity (accounts for
-        # risk-set multiplicity; the old constant 2*max|theta| undercounts it).
+        # Raw per-center composite LRTs plus the fixed clip constant C (delta == C); the clip
+        # itself is applied below, at release time.
         llr, delta = _adjusted_center_llrs(df, treatment, adjust, time_col, event_col, penalizer)
 
     if num_runs is None:
@@ -630,35 +595,6 @@ def rizk_adjusted_baseline(
         llr = cox_partial_loglik(Xs[k], Ts[k], Ds[k], theta[k]) - cox_partial_loglik(Xs[k], Ts[k], Ds[k], b_null)
         beliefs[k] = 1.0 - expit(-llr)
     return {"belief": beliefs, "tvd": float(np.abs(beliefs - reference_belief).mean()), "theta": theta}
-
-
-def _cox_pll_loo_influence(t, d, eta) -> np.ndarray:
-    """Per-patient leave-one-out influence on a Cox log-partial-likelihood at a fixed linear
-    predictor ``eta``: ``infl[k] = ell(all) - ell(all without patient k)``.
-
-    A single patient sits in the risk set (the denominator ``sum_{r in R(j)} e^{eta_r}``) of
-    *every* event at or before its own time, so removing it perturbs up to ``n`` event terms,
-    not one. This routine accounts for all of them (via suffix risk sums, no model refit), and
-    is what the constant bound ``2 B_theta`` omits. Cost is ``O(n^2)`` at fixed ``eta``."""
-    o = np.argsort(np.asarray(t, dtype=float), kind="stable")
-    et = np.asarray(eta, dtype=float)[o]
-    d = np.asarray(d, dtype=float)[o]
-    w = np.exp(et)
-    S = np.cumsum(w[::-1])[::-1]            # S[j] = sum_{r >= j} w[r]  (risk sum at event j)
-    logS = np.log(S)
-    ev = d == 1
-    n = len(w)
-    infl = np.empty(n)
-    for k in range(n):
-        a = (et[k] - logS[k]) if ev[k] else 0.0                 # k's own event term (removed)
-        pref = ev[: k + 1].copy(); pref[k] = False              # events with k in their risk set
-        if pref.any():
-            Sj = S[: k + 1][pref]
-            b = float(np.sum(np.log(Sj - w[k]) - logS[: k + 1][pref]))   # shrunk denominators
-        else:
-            b = 0.0
-        infl[k] = a + b
-    return infl
 
 
 CLIP_C = 2.0   # fixed a-priori clip on each center's RELEASED log-LR (NOT data-dependent). A

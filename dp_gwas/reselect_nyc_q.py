@@ -2,11 +2,11 @@
 the (expensive) belief exchange: p-values are cached in nyc_region_raw.json and only the BH
 threshold depends on q. Usage:  code/.venv_dp/bin/python code/dp_gwas/reselect_nyc_q.py 0.05
 Then rebuild the figure with build_nyc_region_figure.py."""
-import sys, json
+import os, sys, json
 import numpy as np
 from stats import bh_reject
 
-BASE = "/private/tmp/claude-501/-Users-marios-ASU-Dropbox-Marios-Papachristou-Apps-Overleaf-Differentially-Private-Distributed-Inference---IJDS-Submission--Temp-/b04e2929-f4bf-444f-b021-23121baa2e36/scratchpad/"
+BASE = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, "results") + os.sep
 RAW = BASE + "nyc_region_raw.json"
 OUT = BASE + "nyc_region.json"
 q = float(sys.argv[1]) if len(sys.argv) > 1 else 0.05

@@ -100,7 +100,10 @@ def _simulate_rep(
             n_common_target=n_common,
             n_rare_target=n_rare,
         )
-    centers = split_data_across_centers(data, n_centers, seed=seed, weights=weights)
+    centers = split_data_across_centers(
+        data, n_centers, seed=seed,
+        mode="weighted" if weights is not None else "random", weights=weights,
+    )
     return data, centers
 
 def exp10_power_fdr_vs_epsilon(n_reps: int = 5, output_dir: str = "figures"):
@@ -195,8 +198,6 @@ def exp10_power_fdr_vs_epsilon(n_reps: int = 5, output_dir: str = "figures"):
 
             ax.errorbar(eps_arr, gm_m, yerr=gm_se, marker="o",
                         color=c_gm, capsize=3, linewidth=1.6, label=DP_DISTRIBUTED_GM_LABEL)
-            # ax.errorbar(eps_arr, am_m, yerr=am_se, marker="s",
-            #             color=c_am, capsize=3, linewidth=1.6, linestyle="--", label=DP_DISTRIBUTED_AM_LABEL)
             ax.plot(eps_arr, nd_m, marker="D", color="#ba7517",
                     linewidth=1.4, linestyle=(0, (3, 1, 1, 1)), label=NO_DP_DISTRIBUTED_LABEL)
             ax.axhline(ora_m, color="gray", linestyle=":", linewidth=1.5, label=ORACLE_LABEL)
@@ -212,12 +213,6 @@ def exp10_power_fdr_vs_epsilon(n_reps: int = 5, output_dir: str = "figures"):
             if r == 0 and c == len(metrics) - 1:
                 ax.legend(fontsize=7, frameon=False, loc="best")
 
-    # fig.suptitle(
-    #     f"DP-GWAS (COSI, FDR, r²>{R2_THRESH}) — metrics vs ε\n"
-    #     f"$N={N_INDIVIDUALS}$, {N_COMMON} common + {N_RARE} rare SNPs, "
-    #     f"{N_CAUSAL} causal SNPs, {N_CENTERS} centers",
-    #     fontsize=11, y=1.01,
-    # )
     fig.tight_layout()
     out = os.path.join(output_dir, "exp10_power_fdr_vs_epsilon.pdf")
     fig.savefig(out, bbox_inches="tight")
@@ -324,8 +319,6 @@ def exp11_power_fdr_vs_n_centers(
 
             ax.errorbar(nc_arr, gm_m, yerr=gm_se, marker="o",
                         color=c_gm, capsize=3, linewidth=1.6, label=DP_DISTRIBUTED_GM_LABEL)
-            # ax.errorbar(nc_arr, am_m, yerr=am_se, marker="s",
-                        # color=c_am, capsize=3, linewidth=1.6, linestyle="--", label=DP_DISTRIBUTED_AM_LABEL)
             ax.plot(nc_arr, nd_m, marker="D", color="#ba7517",
                     linewidth=1.4, linestyle=(0, (3, 1, 1, 1)), label=NO_DP_DISTRIBUTED_LABEL)
             ax.plot(nc_arr, sc_m, marker="^", color="#888780",
@@ -343,11 +336,6 @@ def exp11_power_fdr_vs_n_centers(
             if r == 0 and c == len(metrics) - 1:
                 ax.legend(fontsize=7, frameon=False, loc="best")
 
-    # fig.suptitle(
-    #     f"DP-GWAS (COSI, FDR, r²>{R2_THRESH}) — metrics vs n_centers (ε={epsilon})\n"
-    #     f"$N={N_INDIVIDUALS}$, {N_COMMON} common + {N_RARE} rare SNPs, {N_CAUSAL} causal SNPs",
-    #     fontsize=11, y=1.01,
-    # )
     fig.tight_layout()
     out = os.path.join(output_dir, "exp11_power_fdr_vs_n_centers.pdf")
     fig.savefig(out, bbox_inches="tight")
@@ -404,11 +392,6 @@ def exp12_manhattan_plot(output_dir: str = "figures"):
         ax.legend(fontsize=8, frameon=False, ncol=3, loc="upper right")
 
     axes[-1].set_xlabel(f"SNP index (200 kb region, {N_COMMON} common + {N_RARE} rare variants)")
-    # fig.suptitle(
-    #     f"Manhattan plot\n"
-    #     f"{N_INDIVIDUALS} individuals, {N_COMMON} common + {N_RARE} rare SNPs, {N_CAUSAL} causal SNPs, {N_CENTERS} centers",
-    #     fontsize=12,
-    # )
     fig.tight_layout()
     out = os.path.join(output_dir, "exp12_manhattan.pdf")
     fig.savefig(out, bbox_inches="tight")
@@ -484,10 +467,6 @@ def exp2_three_way(
     axes[1].set_ylim(-0.02, 0.65)
     axes[1].legend(fontsize=8, frameon=False)
 
-    # fig.suptitle(
-    #     f"Power and FDR vs cohort size ($\\epsilon={epsilon}$, $n={N_CENTERS}$ centers, ${N_SNPS}$ SNPs)",
-    #     fontsize=11,
-    # )
     fig.tight_layout()
     out = os.path.join(output_dir, "exp2_three_way.pdf")
     fig.savefig(out, bbox_inches="tight")
@@ -574,7 +553,6 @@ def exp3_topology(
     axes[2].set_title("Spectral gap vs convergence")
     axes[2].set_xscale("log")
 
-    # fig.suptitle(f"Topology (${N_INDIVIDUALS}$ individuals, $\\epsilon={epsilon}$, $n={n_centers}$ centers)", fontsize=11)
     fig.tight_layout()
     out = os.path.join(output_dir, "exp3_topology.pdf")
     fig.savefig(out, bbox_inches="tight")
@@ -691,7 +669,6 @@ def exp4_stratified(
     axes[1, 1].set_ylim(0, 0.65)
     axes[1, 1].legend(fontsize=8, frameon=False)
 
-    # fig.suptitle(f"Heritability and MAF strata ($n={N_CENTERS}$)", fontsize=11)
     fig.tight_layout()
     out = os.path.join(output_dir, "exp4_stratified.pdf")
     fig.savefig(out, bbox_inches="tight")
@@ -783,7 +760,6 @@ def exp5_scaling(
     axes[1, 1].set_ylabel(FDR_LABEL + " (GM)")
     axes[1, 1].set_ylim(-0.02, 0.65)
 
-    # fig.suptitle(f"Scaling (${N_INDIVIDUALS}$ individuals, $\\epsilon={epsilon}$)", fontsize=11)
     fig.tight_layout()
     out = os.path.join(output_dir, "exp5_scaling.pdf")
     fig.savefig(out, bbox_inches="tight")
@@ -854,7 +830,6 @@ def exp6_rizk_comparison(
         ax.legend(fontsize=7, frameon=False)
         all_results[nc] = dict(epsilons=epsilons, tvd_gm=tvd_gm, tvd_am=tvd_am, tvd_rizk=tvd_rizk)
 
-    # fig.suptitle("Comparison with Rizk et al. 2023", fontsize=11)
     fig.tight_layout()
     out = os.path.join(output_dir, "exp6_rizk_comparison.pdf")
     fig.savefig(out, bbox_inches="tight")
@@ -948,7 +923,6 @@ def exp1_privacy_utility(
     ]
     for ax, key, ylabel in panels:
         ax.errorbar(eps_arr, agg[f"{key}_gm_mean"], yerr=agg[f"{key}_gm_se"], marker="o", label=DP_DISTRIBUTED_GM_LABEL, capsize=3, linewidth=1.5)
-        # ax.errorbar(eps_arr, agg[f"{key}_am_mean"], yerr=agg[f"{key}_am_se"], marker="s", label=DP_DISTRIBUTED_AM_LABEL, capsize=3, linewidth=1.5, linestyle="--")
         ax.axhline(oracle_mean[key], color="gray", linestyle=":", linewidth=1.5, label=ORACLE_LABEL)
         ax.axhline(single_mean[key], color="gray", linestyle="-.", linewidth=1.2, label=SINGLE_CENTER_LABEL)
         ax.axhline(nodp_gm_mean[key], color="#ba7517", linestyle=(0, (3, 1, 1, 1)), linewidth=1.35, label=NO_DP_DISTRIBUTED_LABEL)
@@ -1056,7 +1030,6 @@ def exp8_gwas_metrics_vs_n_centers(
     ]
     for ax, key, ylabel in panels:
         ax.errorbar(n_arr, agg[f"{key}_gm_mean"], yerr=agg[f"{key}_gm_se"], marker="o", label=DP_DISTRIBUTED_GM_LABEL, capsize=3, linewidth=1.5)
-        # ax.errorbar(n_arr, agg[f"{key}_am_mean"], yerr=agg[f"{key}_am_se"], marker="s", label=DP_DISTRIBUTED_AM_LABEL, capsize=3, linewidth=1.5, linestyle="--")
         ax.errorbar(n_arr, agg[f"nodp_{key}_gm_mean"], yerr=agg[f"nodp_{key}_gm_se"], marker="D", color="#ba7517", label=NO_DP_DISTRIBUTED_LABEL, capsize=3, linewidth=1.35, linestyle=(0, (3, 1, 1, 1)))
         ax.axhline(oracle_mean[key], color="gray", linestyle=":", linewidth=1.5, label=ORACLE_LABEL)
         ax.errorbar(n_arr, single_mean_per_n[key], yerr=single_se_per_n[key], marker="^", color="#888780", label=SINGLE_CENTER_LABEL, capsize=3, linewidth=1.2, linestyle="-.")
@@ -1139,41 +1112,6 @@ def exp9_posterior_gm_am(
     return dict(posterior_gm=posterior_gm, posterior_am=posterior_am, causal_idx=causal_idx)
 
 
-def _split_by_sizes(
-    data: dict,
-    sizes: np.ndarray,
-    seed: int = 0,
-) -> list[dict]:
-    """
-    Split data['G_std'] and data['y'] into len(sizes) centers,
-    with center i receiving exactly sizes[i] individuals (sampled w/o replacement).
-    """
-    rng = np.random.default_rng(seed)
-    n_total = data["G_std"].shape[0]
-    sizes = np.array(sizes)
-    total_needed = int(sizes.sum())
-
-    # If more individuals requested than available, sample with replacement
-    if total_needed > n_total:
-        perm = rng.choice(n_total, size=total_needed, replace=True)
-    else:
-        perm = rng.choice(n_total, size=total_needed, replace=False)
-
-    centers = []
-    start = 0
-    for sz in sizes:
-        idx = perm[start : start + sz]
-        centers.append({
-            "G_std":      data["G_std"][idx],
-            "y":          data["y"][idx],
-            "beta":       data["beta"],
-            "causal_idx": data["causal_idx"],
-            "mafs":       data["mafs"],
-        })
-        start += sz
-    return centers
-
-
 def exp13_nyc_federation(
     n_snps: int = N_SNPS,
     total_individuals: int = N_INDIVIDUALS,
@@ -1230,7 +1168,6 @@ def exp13_nyc_federation(
 
     print('Privacy-utity tradeoff')
 
-    # print('Hospital-level (knn, complete)')
     exp1_privacy_utility(n_reps=n_reps, weights=hospitals_df['weights'].values, filename='exp13_nyc_privacy_utility_hosp_knn.pdf', topology='knn', hospitals=hospitals_df, T=10, output_dir=output_dir, title='Hospital-level Geographical Network')
     exp1_privacy_utility(n_reps=n_reps, weights=hospitals_df['weights'].values, filename='exp13_nyc_privacy_utility_hosp_complete.pdf', topology='complete', hospitals=hospitals_df, T=10, output_dir=output_dir, title='Hospital-level Complete Network')
 

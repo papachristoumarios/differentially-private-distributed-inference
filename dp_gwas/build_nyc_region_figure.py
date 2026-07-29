@@ -8,7 +8,7 @@ import matplotlib.pyplot as plt
 # Overleaf project root (two levels up from dp_gwas/): figures are written
 # straight into its log-linear/figures/.
 BASE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-S = json.load(open("/private/tmp/claude-501/-Users-marios-ASU-Dropbox-Marios-Papachristou-Apps-Overleaf-Differentially-Private-Distributed-Inference---IJDS-Submission--Temp-/b04e2929-f4bf-444f-b021-23121baa2e36/scratchpad/nyc_region.json"))
+S = json.load(open(BASE + "/code/results/nyc_region.json"))   # written by run_nyc_region_experiment.py
 summ, cfg = S["summary"], S["config"]
 EPS = cfg["eps"]
 QF = cfg.get("q_fdr", 0.15)   # Benjamini-Hochberg target FDR level

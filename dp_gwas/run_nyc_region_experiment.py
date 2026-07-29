@@ -38,7 +38,9 @@ K       = 2
 EPS     = [0.1, 0.3, 1.0, 3.0, 10.0, 100.0]
 R2_LINK = 0.1
 Q_FDR   = 0.15                   # Benjamini-Hochberg target FDR level
-OUT_JSON = "/private/tmp/claude-501/-Users-marios-ASU-Dropbox-Marios-Papachristou-Apps-Overleaf-Differentially-Private-Distributed-Inference---IJDS-Submission--Temp-/b04e2929-f4bf-444f-b021-23121baa2e36/scratchpad/nyc_region.json"
+RESULTS = os.path.join(os.pardir, "results")      # code/results/, alongside figures/
+os.makedirs(RESULTS, exist_ok=True)
+OUT_JSON = os.path.join(RESULTS, "nyc_region.json")
 
 # ---- NYC networks (INDEPENDENT lumped -> 16 organizations) ----
 h = pd.read_csv("../datasets/nyc_hospitals_w_organizations.csv").sort_values("BEDS", ascending=False).reset_index(drop=True)
@@ -156,7 +158,8 @@ for rep in range(N_REPS):
     data = dict(G_std=G, y=y, beta=None, causal_idx=causal_idx, mafs=mafs)
     print("rep %d: causal regions=%d, LD-linked regions=%d" % (rep, is_causal.sum(), is_linked.sum()))
     for name, w, topo, hosp in topos:
-        centers = C.split_data_across_centers(data, w.shape[0], mode="random", seed=rep, weights=w)
+        # cohort sizes proportional to bed counts (the heterogeneity the figure reports)
+        centers = C.split_data_across_centers(data, w.shape[0], mode="weighted", seed=rep, weights=w)
         res = evaluate(centers, regions, is_causal, is_linked, topo, hosp, rep, Q_FDR)
         for e in EPS + [np.inf]:
             results[name][e]["power"].append(res[e][0]); results[name][e]["fdr"].append(res[e][1])

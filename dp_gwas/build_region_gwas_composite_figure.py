@@ -9,7 +9,7 @@ import os
 # Overleaf project root (two levels up from dp_gwas/): figures are written
 # straight into its log-linear/figures/.
 BASE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-S = json.load(open("/private/tmp/claude-501/-Users-marios-ASU-Dropbox-Marios-Papachristou-Apps-Overleaf-Differentially-Private-Distributed-Inference---IJDS-Submission--Temp-/b04e2929-f4bf-444f-b021-23121baa2e36/scratchpad/region_composite.json"))
+S = json.load(open(BASE + "/code/results/region_composite.json"))   # written by run_region_gwas_composite.py
 g = S["grids"]
 
 PCOL, FCOL = "#2166ac", "#b2182b"

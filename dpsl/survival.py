@@ -8,10 +8,6 @@ the centers run the log-linear belief exchange over the communication matrix
   ``MLE``   -- the main distributed-MLE algorithm (GM / AM / two-threshold)
   ``OL``    -- online learning from intermittent streams
   ``Rizk``  -- (``Rizk-MLE`` / ``Rizk-OL``) first-order private baselines
-
-Moved verbatim out of ``clinical_trials.ipynb`` cell 8 so that both the
-notebook and ``heterogeneous_federation.py`` can import it instead of the
-latter taking it by dependency injection.
 """
 
 import time

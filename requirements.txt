@@ -5,6 +5,7 @@ msprime
 netgraph
 networkx
 numpy
+openpyxl        # pandas.read_excel backend for the Samstein et al. TMB .xlsx
 pandas
 scipy
 seaborn

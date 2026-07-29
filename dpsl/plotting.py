@@ -1,7 +1,7 @@
 """Shared figure styling and belief-plot helpers.
 
-``PALETTE`` / ``apply_style`` are the notebook's seaborn setup, factored out so
-every driver script renders with the same colors as the paper figures.
+``PALETTE`` / ``apply_style`` are the seaborn setup shared by the notebook and
+the driver scripts, so every figure renders with the paper's colors.
 """
 
 import matplotlib.pyplot as plt

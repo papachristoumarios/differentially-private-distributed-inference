@@ -28,7 +28,7 @@ def adj_coef(part, strat):
         part[["time", "event", "T"] + ADJ + (["Hospital"] if strat else [])], "time", "event",
         formula=" + ".join(["T"] + ADJ), strata=(["Hospital"] if strat else None)).params_["T"]
 
-# ---------- (a) partition diagnostic (model-independent), no titles ----------
+# ---------- (a) partition diagnostic (model-independent) ----------
 part_het = hf.assign_hospitals(df, num_hospitals, arm_col="T", time_col="time", event_col="event", seed=1, **HET)
 summ = hf.partition_summary(part_het, ["age_years"], time_col="time", event_col="event")
 fig, ax = plt.subplots(1, 2, figsize=(6, 3))
@@ -37,9 +37,9 @@ ax[0].set_xlabel("Center"); ax[0].set_ylabel("Patients ($n_i$)"); ax[0].grid(Fal
 ax[1].bar(summ["Hospital"], summ["mean_age_years"], color=palette[2])
 ax[1].set_xlabel("Center"); ax[1].set_ylabel("Mean age (years)"); ax[1].grid(False)
 sns.despine(); fig.tight_layout(); fig.savefig("figures/heterogeneous_partition.pdf", bbox_inches="tight")
-print("saved heterogeneous_partition.pdf (no titles)")
+print("saved heterogeneous_partition.pdf")
 
-# ---------- (b) privacy-utility (adjusted), no titles, tighter CIs ----------
+# ---------- (b) privacy-utility (adjusted) ----------
 # Variance has two sources: the partition and the privatization noise. We draw n_part partitions
 # (Cox fits done once each) and n_noise noise draws per partition, reusing the cached statistics.
 eps_grid = [0.1, 0.3, 1.0, 3.0, 10.0, 30.0, 100.0]
@@ -76,9 +76,9 @@ for a, m in [(ax[0], "tvd_gm"), (ax[1], "tvd_am"), (ax[2], "tvd_count")]:
     a.set_xscale("log"); a.set_xlabel("Privacy budget $\\varepsilon$"); a.grid(False)
 ax[0].set_ylabel("TVD vs non-private"); ax[0].legend(fontsize=8)
 sns.despine(); fig.tight_layout(); fig.savefig("figures/heterogeneous_privacy_utility.pdf", bbox_inches="tight")
-print("saved heterogeneous_privacy_utility.pdf (no titles, %d reps/point)" % (n_part * n_noise))
+print("saved heterogeneous_privacy_utility.pdf (%d reps/point)" % (n_part * n_noise))
 
-# ---------- (c) site-frailty (adjusted), no title ----------
+# ---------- (c) site-frailty (adjusted) ----------
 sig_grid = [0.0, 0.5, 1.0, 1.5, 2.0, 3.0]; n_reps = 15
 rows = []
 for sig in sig_grid:
@@ -97,9 +97,9 @@ axf.errorbar(fr.sigma, fr.sm, yerr=fr.sc, marker="s", capsize=3, lw=2, color=pal
 axf.set_xlabel("Site baseline-hazard heterogeneity $\\sigma$"); axf.set_ylabel("Adjusted ddI log-HR")
 axf.legend(fontsize=8); axf.grid(False)
 sns.despine(); fig.tight_layout(); fig.savefig("figures/heterogeneous_site_frailty.pdf", bbox_inches="tight")
-print("saved heterogeneous_site_frailty.pdf (no title); naive %.3f->%.3f, strat flat %.3f" % (fr.nm.iloc[0], fr.nm.iloc[-1], fr.sm.mean()))
+print("saved heterogeneous_site_frailty.pdf; naive %.3f->%.3f, strat flat %.3f" % (fr.nm.iloc[0], fr.nm.iloc[-1], fr.sm.mean()))
 
-# ---------- (d) belief-frailty (adjusted), no titles ----------
+# ---------- (d) belief-frailty (adjusted) ----------
 n_mc = 15
 traj = {}
 for lbl, sig in {"$\\sigma=0$": 0.0, "$\\sigma=2$": 2.0}.items():
@@ -130,9 +130,9 @@ ax[1].errorbar(cv.sigma, cv.m, yerr=cv.c, fmt="D-", color=palette[0], lw=2, caps
 ax[1].set_xlabel("Site baseline heterogeneity $\\sigma$"); ax[1].set_ylabel("Adjusted DP belief")
 ax[1].legend(fontsize=8); ax[1].grid(False)
 sns.despine(); fig.tight_layout(); fig.savefig("figures/heterogeneous_belief_frailty.pdf", bbox_inches="tight")
-print("saved heterogeneous_belief_frailty.pdf (no titles)")
+print("saved heterogeneous_belief_frailty.pdf")
 
-# ---------- (e) NEW: statistical power vs epsilon, homogeneous vs heterogeneous ----------
+# ---------- (e) statistical power vs epsilon, homogeneous vs heterogeneous ----------
 pw_grid = [0.1, 0.3, 1.0, 3.0, 10.0, 20.0, 30.0, 50.0, 100.0]
 fig, axp = plt.subplots(1, 1, figsize=(3.6, 3.6))
 for lbl, kw, col, mk in [("Homogeneous (i.i.d.)", HOMO, palette[3], "o"),

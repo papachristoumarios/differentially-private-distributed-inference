@@ -180,29 +180,61 @@ def simulate_msprime_gwas_data(
 def split_data_across_centers(
     data: dict,
     n_centers: int,
-    mode: Literal["random", "stratified", "weigthed"] = "random",
+    mode: Literal["random", "stratified", "weighted"] = "random",
     seed: int = 0,
     weights: np.ndarray = None,
 ) -> list[dict]:
+    """Shard subjects across federated centers.
+
+    ``random``     -- i.i.d. permutation, centers of (near-)equal size.
+    ``stratified`` -- sorted by phenotype, then contiguous blocks, so center k holds the
+                      k-th phenotype block (maximal outcome shift across centers).
+    ``weighted``   -- center i receives a cohort of size proportional to ``weights[i]``
+                      (e.g. hospital bed counts), apportioned by largest remainder so the
+                      sizes sum to n exactly. Subjects are assigned by random permutation,
+                      so the case mix is homogeneous and only the sizes differ.
+    """
     rng = np.random.default_rng(seed)
     n = data["G_std"].shape[0]
     y = data["y"]
 
+    if weights is not None and mode != "weighted":
+        raise ValueError(
+            f"weights= was given but mode={mode!r} ignores it; pass mode='weighted' "
+            f"to size centers proportionally, or drop weights= for an equal split"
+        )
+
     if mode == "random":
         perm = rng.permutation(n)
+        counts = None
     elif mode == "stratified":
-        order = np.argsort(y)
-        # Interleave: center k gets rows k, k+n_centers, k+2*n_centers, ...
-        perm = order
+        perm = np.argsort(y)
+        counts = None
     elif mode == "weighted":
-        perm = rng.choice(n, size=n, replace=False, p=weights)
+        if weights is None:
+            raise ValueError("mode='weighted' requires weights=")
+        w = np.asarray(weights, dtype=float)
+        if len(w) != n_centers:
+            raise ValueError(f"weights has length {len(w)} but n_centers={n_centers}")
+        if np.any(w < 0) or w.sum() <= 0:
+            raise ValueError("weights must be non-negative and sum to > 0")
+        # Largest-remainder apportionment of n subjects across the centers.
+        exact = (w / w.sum()) * n
+        counts = np.floor(exact).astype(int)
+        remainder = n - counts.sum()
+        if remainder > 0:
+            counts[np.argsort(-(exact - counts))[:remainder]] += 1
+        if counts.min() < 2:
+            raise ValueError(
+                f"weighted split leaves a center with {counts.min()} subject(s); "
+                f"raise n_individuals or merge the smallest centers"
+            )
+        perm = rng.permutation(n)
     else:
         raise ValueError(f"Unknown mode: {mode}")
-        order = np.argsort(y)
-        # Interleave: center k gets rows k, k+n_centers, k+2*n_centers, ...
-        perm = order
 
-    chunks = np.array_split(perm, n_centers)
+    chunks = (np.array_split(perm, n_centers) if counts is None
+              else np.split(perm, np.cumsum(counts)[:-1]))
     centers = []
     for idx in chunks:
         centers.append({
@@ -263,9 +295,13 @@ def compute_score_stats(
 
 
 def sensitivity_score_stat(n_i: int, binary: bool = False, n_snps: int = 1, n_centers: int = 1) -> float:
-    # LEGACY (incorrect): a per-SNP scalar with a hard-coded lambda_max and no accounting
-    # for the fact that one individual perturbs all M coordinates of the released score
-    # vector. Kept only so the pre-fix figures can be reproduced via sensitivity_mode="legacy".
+    """Heuristic per-SNP sensitivity used by ``sensitivity_mode="legacy"`` only.
+
+    NOT a valid global sensitivity: it is a per-SNP scalar with a hard-coded ``lambda_max``
+    and does not account for one individual perturbing all M coordinates of the released
+    score vector, so it under-noises by a factor of M. Use ``sensitivity_mode="l1_clip"``
+    (``sensitivity_score_l1``) for the guarantee the paper claims.
+    """
     lambda_max = 32.7
     return 3 * np.log(n_i) * lambda_max / n_i
 

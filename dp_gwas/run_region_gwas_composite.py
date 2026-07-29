@@ -25,7 +25,9 @@ T_EXCH, K = 10, 2
 EPS_FIX = 1.0
 Q_FDR   = 0.05   # Benjamini-Hochberg target FDR (matches the main NYC study)
 H2_FLOOR = 0.03  # weakest associated region; the rest are graded up to h2_max
-OUT = "/private/tmp/claude-501/-Users-marios-ASU-Dropbox-Marios-Papachristou-Apps-Overleaf-Differentially-Private-Distributed-Inference---IJDS-Submission--Temp-/b04e2929-f4bf-444f-b021-23121baa2e36/scratchpad/region_composite.json"
+RESULTS = os.path.join(os.pardir, "results")      # code/results/, alongside figures/
+os.makedirs(RESULTS, exist_ok=True)
+OUT = os.path.join(RESULTS, "region_composite.json")
 
 def sim_genotypes(seed):
     blocks, mafs, regions, off = [], [], [], 0
