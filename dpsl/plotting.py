@@ -5,7 +5,6 @@ every driver script renders with the same colors as the paper figures.
 """
 
 import matplotlib.pyplot as plt
-import numpy as np
 import pandas as pd
 import seaborn as sns
 
@@ -44,7 +43,7 @@ def plot_beliefs_graph(G, A, beliefs, log_belief_ratios, titles, suptitle='', ou
 
     sm = plt.cm.ScalarMappable(cmap=cmap, norm=plt.Normalize(vmin=0, vmax=1))
     sm.set_array([])
-    cbar = plt.colorbar(sm)
+    plt.colorbar(sm)
 
     fig.suptitle(suptitle)
 

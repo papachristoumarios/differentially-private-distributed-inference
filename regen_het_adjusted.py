@@ -1,4 +1,4 @@
-import sys, os, json, warnings; warnings.filterwarnings("ignore")
+import sys, os, warnings; warnings.filterwarnings("ignore")
 # Run from the repo root regardless of where the script is invoked from:
 # the data and figure paths below are relative to it.
 os.chdir(os.path.dirname(os.path.abspath(__file__)))

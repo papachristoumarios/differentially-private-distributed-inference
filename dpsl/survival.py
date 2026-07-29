@@ -304,12 +304,8 @@ def distributed_survival_analysis(df, num_hospitals, epsilon, alpha, beta, covar
         belief_alternative_private_arihtmetic_mean = 1 - belief_null_private_arithmetric_mean
         belief_alternative_private = 1 - belief_null_private
 
-        log_belief_ratio_private_distributed_arithmetic_mean = np.log(belief_null_private_arithmetric_mean / belief_alternative_private_arihtmetic_mean)
-
         belief_null_private_count = (belief_null_private > 0).mean(1)
         belief_alternative_private_count = (belief_alternative_private > 0).mean(1)
-
-        log_belief_ratio_private_distributed_count = np.log(belief_null_private_count / belief_alternative_private_count)
 
         # recovery of sets
 
@@ -333,13 +329,11 @@ def distributed_survival_analysis(df, num_hospitals, epsilon, alpha, beta, covar
 
             fig, ax = plt.subplots(1, 2, figsize=(6, 3), squeeze=False, sharey=True)
 
-            ax[0, 0].set_title(f'Geometric Mean')
-            ax[0, 1].set_title(f'Arithmetic Mean')
+            ax[0, 0].set_title('Geometric Mean')
+            ax[0, 1].set_title('Arithmetic Mean')
 
             fig.supxlabel('Iteration (t)')
             fig.supylabel('Total Variation Distance')
-
-            tvd_no_dp = tvd(belief_alternative, belief_alternative_global).mean()
 
             for i in range(num_hospitals):
                 ax[0, 0].plot(T_range, np.abs(belief_alternative_private_geometric_mean[i, :] - belief_alternative_global))
@@ -388,8 +382,8 @@ def distributed_survival_analysis(df, num_hospitals, epsilon, alpha, beta, covar
             else:
                 theta_labels = ['$\\theta = 0$', f'$\\theta = {alternative[0]:.2g}$']
 
-            plot_beliefs_barplot([belief_null_private_geometric_mean, belief_alternative_private_geometric_mean], theta_labels, threshold, suptitle=f'Geometric Mean', outfile=f'figures/geometric_mean{suffix}.pdf')
-            plot_beliefs_barplot([belief_null_private_arithmetric_mean, belief_alternative_private_arihtmetic_mean], theta_labels, threshold, suptitle=f'Arithmetic Mean', outfile=f'figures/arithmetic_mean{suffix}.pdf')
+            plot_beliefs_barplot([belief_null_private_geometric_mean, belief_alternative_private_geometric_mean], theta_labels, threshold, suptitle='Geometric Mean', outfile=f'figures/geometric_mean{suffix}.pdf')
+            plot_beliefs_barplot([belief_null_private_arithmetric_mean, belief_alternative_private_arihtmetic_mean], theta_labels, threshold, suptitle='Arithmetic Mean', outfile=f'figures/arithmetic_mean{suffix}.pdf')
             plot_beliefs_barplot([belief_null_private_count, belief_alternative_private_count], theta_labels, threshold, suptitle='Two Threshold', outfile=f'figures/count{suffix}.pdf')
             plot_beliefs_barplot([belief_null, belief_alternative], theta_labels, threshold, suptitle='No DP', outfile=f'figures/nodp{suffix}.pdf')
 
