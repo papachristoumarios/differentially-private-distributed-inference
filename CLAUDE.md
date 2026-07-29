@@ -6,10 +6,29 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Research code for **differentially private, distributed (federated) GWAS** and distributed survival analysis. There is no application or test suite — everything runs as experiment drivers that produce PDF figures for a paper.
 
+- `dpsl/` — the shared survival / clinical-trials library (see below). **The inference lives here, not in the notebook.**
 - `dp_gwas/` — the federated GWAS simulation package (msprime-based).
-- `clinical_trials.ipynb` — standalone notebook reproducing the survival / clinical-trials figures.
+- `clinical_trials.ipynb` — notebook reproducing the survival / clinical-trials figures; it imports `dpsl` rather than defining the method.
 - `heterogeneous_federation.py` — realistic non-i.i.d. federation for the survival study (see below).
 - `plot_nyc.py` — one-off helper that renders NYC borough boundaries (requires `geopandas`, not in `requirements.txt`; fetches data over the network).
+
+### `dpsl/` — shared survival library
+
+| module | contents |
+| --- | --- |
+| `dpsl/cox.py` | `get_score_function_cox`, `get_log_likelihood_cox` — Cox partial-likelihood score and log-likelihood |
+| `dpsl/network.py` | `build_network` — networkx graph → doubly-stochastic Metropolis-Hastings weight matrix `A` |
+| `dpsl/plotting.py` | `PALETTE` / `apply_style` (the paper's seaborn palette), `plot_beliefs_graph`, `plot_beliefs_barplot` |
+| `dpsl/survival.py` | `tvd`, `distributed_survival_analysis` (methods `MLE` / `OL` / `Rizk-*`), `likelihood_ratio_test` |
+
+This was cell 8 of `clinical_trials.ipynb` until it was extracted verbatim. Consequences worth knowing:
+
+- `heterogeneous_federation.monte_carlo` no longer takes a `survival_fn` argument — it imports `distributed_survival_analysis` directly. Callers pass `(df, num_hospitals, epsilon, ...)`.
+- Driver scripts get the palette with `from dpsl import PALETTE, apply_style`; they no longer `exec` a notebook cell to obtain `plt`/`sns`/`palette`.
+- `netgraph` is imported inside `plot_beliefs_graph` (that one figure needs it), so `dpsl` imports fine without it.
+- **Anything that changes the numbers must be a deliberate decision.** The extraction was verified AST-identical and bit-identical on both the array-alternative and composite paths; hold later edits to the same standard.
+
+Scripts derive their paths from `__file__` — do not reintroduce absolute paths, they break when the Overleaf project is moved or renamed.
 
 ## Setup & running
 
@@ -42,15 +61,16 @@ Two files carry the whole GWAS pipeline:
 
 Note: `make_adjacency` has a duplicate `elif topology == 'star'` branch — the first `star` case wins; the second is dead code.
 
+`dp_gwas/stats.py` holds `bh_reject` (Benjamini-Hochberg), shared by the region drivers; it was previously copy-pasted into three of them.
+
 ## Heterogeneous federation experiment (survival study)
 
-`heterogeneous_federation.py` replaces the notebook's homogeneous `df.index % num_hospitals`
+`heterogeneous_federation.py` replaces the default homogeneous `df.index % num_hospitals`
 split with a realistic non-i.i.d. partition and a Monte-Carlo evaluation. For the
-partition/frailty experiments it does **not** re-implement the inference — the notebook's
-`distributed_survival_analysis` is passed in (`survival_fn=...`) and driven with two
-backward-compatible kwargs added to that function: `use_existing_partition=True` (respect an
-externally supplied `Hospital` column) and `seed=...` (was a hard-coded `np.random.seed(0)`;
-now varies the DP noise per rep).
+partition/frailty experiments it does **not** re-implement the inference — it imports
+`dpsl.distributed_survival_analysis` and drives it with two kwargs that function supports:
+`use_existing_partition=True` (respect an externally supplied `Hospital` column) and
+`seed=...` (was a hard-coded `np.random.seed(0)`; now varies the DP noise per rep).
 
 - `sample_bed_sizes` — unequal center sizes from real hospital bed counts (`nyc_hospitals_w_organizations.csv`, same table the GWAS uses).
 - `assign_hospitals` — size-weighted, covariate-shifted assignment (`stratify_by`, `heterogeneity` in 0..1), done within each treatment arm so no center goes single-arm; optional per-site baseline frailty (`site_frailty_sd`) and per-site censoring windows.
