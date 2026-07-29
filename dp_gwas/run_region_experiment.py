@@ -63,7 +63,6 @@ np_ceiling = np.mean(npc)
 ps_pw = [np.mean([persnp_power(eps, rep) for rep in range(NR)]) for eps in EPS]
 
 # noise/signal M-independence: region scalar vs per-SNP, across M
-from scipy.stats import beta as _beta
 def region_ns_at_M(M):
     d = C.simulate_msprime_gwas_data(n_individuals=6000, n_snps=M, n_causal=10, h2=0.06, seed=3)
     centers = C.split_data_across_centers(d, NC, mode="random", seed=0)

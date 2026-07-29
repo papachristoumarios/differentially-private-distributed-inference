@@ -476,7 +476,6 @@ def adjusted_distributed_survival(
     N = len(df)
     scale = 2.0 * num_runs * num_hypotheses * delta / epsilon
     noisy = llrs[:, None] + rng.laplace(0.0, scale, size=(n, num_runs))   # DP: per center, per run
-    consensus = (A @ np.ones(n))  # doubly stochastic -> ones; consensus value is the mean
     # geometric-mean pooling across runs, then network mean over centers -> total evidence
     pooled_per_center = noisy.mean(axis=1)                    # GM pooling over noise runs
     pooled_llr = float(pooled_per_center.mean() * n)          # consensus mean * n = sum (total)
@@ -531,7 +530,6 @@ def adjusted_belief_exchange(
     rng = np.random.default_rng(seed)
     A, n = build_network(G)
     Imat = np.eye(n)
-    centers = sorted(df["Hospital"].unique())
 
     # Per-center composite treatment-effect LRT (profiled): full (treatment + adjust) vs
     # reduced (adjust only). This is the standard adjusted hypothesis test and is stronger

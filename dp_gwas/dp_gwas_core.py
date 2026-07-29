@@ -4,7 +4,7 @@ import warnings
 import numpy as np
 from scipy.special import logsumexp
 from scipy.stats import norm, chi2
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Literal
 import networkx as nx
 import msprime
@@ -437,10 +437,6 @@ def make_adjacency(n: int, topology: str = "complete", seed: int = 0, add_I=Fals
             A[i, i] = 1 - 1 / n
         # Make doubly stochastic (Sinkhorn)
         A = _sinkhorn(A)
-    elif topology == 'star':
-        G = nx.star_graph(n)
-        A = nx.to_numpy_array(G)
-        A = _metropolis_hastings(A)
     elif topology == 'scale-free':
         G = nx.barabasi_albert_graph(n, m=1)
         A = nx.to_numpy_array(G)
@@ -768,8 +764,7 @@ def run_dp_gwas_mle(
     lse2 = logsumexp(log_prob_am, axis=1, keepdims=True)
     log_prob_am = log_prob_am - lse2
     lbr_am = log_prob_am[:, 1] - log_prob_am[:, 0]
-    
-    chi2_am = np.clip(2.0 * lbr_am, 0.0, None)
+
 
     posterior_gm = np.exp(log_beliefs_gm[:, 1])
     posterior_am = np.exp(log_prob_am[:, 1])
@@ -833,7 +828,6 @@ def centralized_gwas(
     n_snps = G_all.shape[1]
 
     log_llr = compute_score_stats(G_all, y_all, binary=binary_trait)
-    n_total = G_all.shape[0]
     chi2_stat = np.clip(2.0 * log_llr, 0, None)
     pvalues = chi2.sf(chi2_stat, df=1)
     selected = pvalues < alpha

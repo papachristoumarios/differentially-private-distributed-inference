@@ -1,10 +1,9 @@
 """Assemble gwas_hospitals_1.pdf (main) and gwas_hospitals_2.pdf (appendix) from
 nyc_region.json (region-level SKAT, four NYC topologies)."""
-import os, sys, json
+import os, json
 import numpy as np, pandas as pd
 import matplotlib; matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-import seaborn as sns
 
 # Overleaf project root (two levels up from dp_gwas/): figures are written
 # straight into its log-linear/figures/.

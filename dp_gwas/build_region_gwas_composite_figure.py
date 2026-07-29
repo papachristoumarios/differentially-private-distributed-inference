@@ -2,7 +2,6 @@
 Twin-axis styling matched to the NYC figure (EC.5): power on the left (blue), FDR on the right (red),
 inline text labels instead of a legend, coloured spines, dotted non-private power and FDR=0.05 lines."""
 import json
-import numpy as np
 import matplotlib; matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 

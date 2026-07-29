@@ -59,8 +59,6 @@ Two files carry the whole GWAS pipeline:
 
 **Communication topologies** (`make_adjacency`): `complete`, `ring`, `star`, `scale-free`, `small-world`, `random` (all made doubly-stochastic via Metropolis-Hastings / Sinkhorn), plus geographic `knn`/`county`/`organization` (via `build_geographic_adjacency`, needs a `hospitals` kwarg with coordinates). Convergence horizon `T` defaults to a bound derived from the spectral gap of `A`.
 
-Note: `make_adjacency` has a duplicate `elif topology == 'star'` branch — the first `star` case wins; the second is dead code.
-
 `dp_gwas/stats.py` holds `bh_reject` (Benjamini-Hochberg), shared by the region drivers; it was previously copy-pasted into three of them.
 
 ## Heterogeneous federation experiment (survival study)

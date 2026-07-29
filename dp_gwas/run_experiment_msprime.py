@@ -1,5 +1,4 @@
 import os, sys, argparse, warnings
-from itertools import product
 import time
 import numpy as np
 import matplotlib
@@ -9,7 +8,6 @@ from tqdm import tqdm
 import pandas as pd
 import seaborn as sns
 from scipy.special import expit
-from multiprocessing import Pool
 
 sys.path.insert(0, os.path.dirname(__file__))
 from dp_gwas_core import *
@@ -190,9 +188,7 @@ def exp10_power_fdr_vs_epsilon(n_reps: int = 5, output_dir: str = "figures"):
             ax = axes[r][c]
 
             gm_m  = [m_fn(res[e]["gm"][stratum][metric])     for e in epsilons]
-            am_m  = [m_fn(res[e]["am"][stratum][metric])     for e in epsilons]
             gm_se = [se_fn(res[e]["gm"][stratum][metric])    for e in epsilons]
-            am_se = [se_fn(res[e]["am"][stratum][metric])    for e in epsilons]
             nd_m  = [m_fn(res[e]["nodp_gm"][stratum][metric]) for e in epsilons]
             ora_m = m_fn(oracle_vals[stratum][metric])
             sng_m = m_fn(single_vals[stratum][metric])
@@ -321,9 +317,7 @@ def exp11_power_fdr_vs_n_centers(
             ax = axes[r][c]
 
             gm_m  = [m_fn(res[nc]["gm"][stratum][metric])      for nc in n_centers_list]
-            am_m  = [m_fn(res[nc]["am"][stratum][metric])      for nc in n_centers_list]
             gm_se = [se_fn(res[nc]["gm"][stratum][metric])     for nc in n_centers_list]
-            am_se = [se_fn(res[nc]["am"][stratum][metric])     for nc in n_centers_list]
             nd_m  = [m_fn(res[nc]["nodp_gm"][stratum][metric]) for nc in n_centers_list]
             sc_m  = [m_fn(res[nc]["single"][stratum][metric])  for nc in n_centers_list]
             ora_m = m_fn(oracle_vals[stratum][metric])
@@ -1201,11 +1195,6 @@ def exp13_nyc_federation(
     organizations_df.columns = ["ORGANIZATION", "BEDS"]
     organizations_df = organizations_df.sort_values(by='BEDS', ascending=False)
     organizations_df['weights'] = organizations_df['BEDS'] / organizations_df['BEDS'].sum()
-
-    organizations = organizations_df["ORGANIZATION"].unique()
-
-    hospital_beds = organizations_df["BEDS"].values
-    organization_beds = organizations_df["BEDS"].values
 
     delta = 0.95 - 1 / N_INDIVIDUALS
 
