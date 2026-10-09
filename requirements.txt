@@ -1,11 +1,10 @@
-# clinical_trials.ipynb + dp_gwas/
 lifelines
 matplotlib
 msprime
 netgraph
 networkx
 numpy
-openpyxl        # pandas.read_excel backend for the Samstein et al. TMB .xlsx
+openpyxl
 pandas
 scipy
 seaborn

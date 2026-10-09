@@ -143,3 +143,7 @@ figures/
 
 # Intermediate experiment results (JSON handed from the run_* drivers to the build_* figure scripts)
 results/
+
+# Large local datasets (not used by the experiment code; too big for GitHub)
+datasets/IHAC_meta/
+datasets/us_hospital_*.csv
