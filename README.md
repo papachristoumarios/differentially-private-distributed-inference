@@ -1,66 +1,87 @@
 # dp-social-learning
 
-Code and data for distributed survival analysis and differentially private federated GWAS simulations. The notebook `clinical_trials.ipynb` reproduces figures for the survival / clinical-trials experiments. The `dp_gwas` package runs msprime-based federation simulations and writes figures under `figures/`.
+Code and data for **"Differentially Private Distributed Inference for Multicenter Clinical
+Studies"** (Marios Papachristou and M. Amin Rahimian, *INFORMS Journal on Data Science*).
+
+The repository reproduces every figure of the paper:
+
+- the multicenter survival analysis on the ACTG Study 175 trial (Section 4.1, Figure 1,
+  Figure 2) and its appendix companions (runtime comparison, advanced-cancer cohort), from
+  `clinical_trials.ipynb` and the `dpsl/` library;
+- the differentially private genetic association study on the New York City hospital
+  federation (Section 4.2, Figure 3) and its appendix sweeps (Figures EC.3 to EC.5), from the
+  `dp_gwas/` package.
 
 ## Setup
 
-Use Python 3.10+ (recommended). From the repository root:
+Python 3.11 (tested with 3.11.4). From the repository root:
 
 ```bash
 python -m venv .venv
-source .venv/bin/activate   # Windows: .venv\Scripts\activate
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -U pip
-pip install -r requirements.txt
+pip install -r requirements.txt  # pinned to the versions the figures were produced with
 ```
 
-To run the clinical trials notebook, install Jupyter as well:
+`msprime` needs a C toolchain; if `pip install` fails, install build essentials (e.g. `gcc`) or
+use a conda environment with `msprime` from conda-forge. Everything runs on CPU.
+
+## Reproducing the figures
+
+`reproduce.sh` runs each step from the active environment and appends the wall-clock time of
+every step to `results/runtimes.txt`:
 
 ```bash
-pip install jupyter
+./reproduce.sh figures       # every figure from the shipped data + cached GWAS results (minutes)
+./reproduce.sh quick         # reduced-size smoke test of the GWAS pipeline (a few minutes)
+./reproduce.sh gwas-full     # recompute the GWAS results from scratch (hours, see below)
+./reproduce.sh all           # clinical + gwas-full
+./reproduce.sh help          # all targets
 ```
 
-`msprime` may require a C toolchain on some platforms; if `pip install` fails, install build essentials (e.g. `gcc`) or use a conda environment with `msprime` from conda-forge.
+Outputs land in `figures/`. `./reproduce.sh paper` copies the figures the manuscript includes into
+`../log-linear/figures` when the checkout sits inside the Overleaf project.
 
-## Clinical trials experiment (`clinical_trials.ipynb`)
+| Paper figure | Produced by | Output | Target |
+|---|---|---|---|
+| Figure 1 (motivating ACTG example) | `clinical_trials.ipynb`, "Figure 1" cell | `figures/hiv_km_one_hospital_adj.pdf`, `hiv_km_centralized_adj.pdf`, `hiv_loghr_adjusted.pdf` | `clinical` |
+| Figure 2 (ACTG adjusted analysis A-D, heterogeneity E-G) | `clinical_trials.ipynb`, "Adjusted figures" cells + "Assemble" cell | `figures/clinical_trials_adjusted_labeled.pdf` | `clinical` |
+| Figure EC runtime comparison | `clinical_trials.ipynb`, "Runtime plots" cell | `figures/runtime_atsg.pdf`, `runtime_tmb_composite.pdf` | `clinical` |
+| Figure EC cancer cohort (Samstein et al. 2019) | `clinical_trials.ipynb`, "TMB cohort" cell + "Assemble" cell | `figures/tmb_adjusted_labeled.pdf` | `clinical` |
+| Figure 3 and Figure EC.5 (NYC federation, 100 replicates) | `dp_gwas/run_nyc_region_experiment.py` then `build_nyc_region_figure.py` | `figures/gwas_hospitals_1.pdf`, `gwas_hospitals_2.pdf` | `gwas-fig3` (rerun) / `gwas-figures` (cached) |
+| Figure EC.3 (region-SKAT mechanism demo) | `dp_gwas/run_region_experiment.py` | `figures/gwas_region_skat.pdf` | `gwas-ec3` |
+| Figure EC.4 (parameter sweeps, 12 replicates) | `dp_gwas/run_region_gwas_composite.py` then `build_region_gwas_composite_figure.py` | `figures/gwas.pdf` | `gwas-ec4` (rerun) / `gwas-figures` (cached) |
 
-From the repository root, start Jupyter and open the notebook:
+**Cached results.** `results/nyc_region.json` (+ `nyc_region_raw.json` and the per-replicate
+checkpoints in `results/nyc_region_reps/`) and `results/region_composite.json` are the exact
+outputs behind the paper's GWAS figures, so `gwas-figures` redraws them in seconds. The `gwas-*`
+rerun targets recompute them; the NYC study checkpoints every replicate and resumes if
+interrupted (delete `results/nyc_region_reps/` to start over). `WORKERS=n` sets the number of
+parallel replicates (default 4, about 2.5 GB of RAM each).
 
-```bash
-jupyter notebook clinical_trials.ipynb
-# or: jupyter lab clinical_trials.ipynb
-```
+**Seeds.** All random streams are seeded from the replicate index, so results are reproducible up
+to floating-point differences across BLAS builds and `msprime` versions.
 
-Execute cells in order. The notebook expects data paths and outputs consistent with the project layout under `datasets/` where applicable.
+## Layout
 
-## DP-GWAS experiment (`dp_gwas`)
+| Path | Contents |
+|---|---|
+| `clinical_trials.ipynb` | Survival-analysis experiments (Section 4.1 and Appendix EC); executes top to bottom. |
+| `dpsl/` | Shared survival library: Cox score/log-likelihood (`cox.py`), Metropolis-Hastings weights (`network.py`), the private belief exchange and tests (`survival.py`), plotting (`plotting.py`), and the multi-panel figure assembly (`compose.py`). |
+| `heterogeneous_federation.py` | Non-i.i.d. partitions, covariate-adjusted belief exchange, and Monte Carlo evaluation used by the notebook (Figure 2 E-G, confounding demo). |
+| `dp_gwas/dp_gwas_core.py` | GWAS algorithm library: `msprime` simulation, center splitting, log-linear belief exchange, Laplace mechanism, baselines. |
+| `dp_gwas/region_skat.py`, `dp_gwas/stats.py` | Region-level SKAT statistic with the pure-eps Laplace release; Benjamini-Hochberg. |
+| `dp_gwas/run_*.py`, `dp_gwas/build_*.py` | Experiment drivers (write `results/*.json`) and figure builders (read them). `reselect_nyc_q.py` re-thresholds cached p-values at another FDR target. |
+| `dp_gwas/run_experiment_msprime.py` | Earlier per-SNP pipeline kept for reference; not used by any figure in the paper. |
+| `build_fig2.py`, `build_tmb_adjusted.py`, `regen_het_adjusted.py` | Script versions of the notebook's figure cells (the notebook is the reference). |
+| `datasets/` | Input data with sources and licenses in `datasets/README.md`. |
+| `figures/`, `results/` | Outputs and cached results. |
 
-Run the driver script **from the `dp_gwas` directory** so default paths (`../figures`, `../datasets/...`) resolve correctly:
+## Citing
 
-```bash
-cd dp_gwas
-python run_experiment_msprime.py
-```
+Please cite the paper and the repository. Repository and data DOIs are assigned by the INFORMS
+Publication Office; see the reproducibility report accompanying the article.
 
-### Options
+## License
 
-| Flag | Default | Description |
-|------|---------|-------------|
-| `--output_dir` | `../figures` | Directory for PDF outputs |
-| `--n_reps` | `5` | Monte Carlo replicates (some experiments cap this internally) |
-| `--epsilon` | `1.0` | Privacy budget where used |
-| `--experiments` | `all` | `all` (full suite), `regular` (simulated msprime experiments only), or `nyc` (NYC hospital / organization federation, needs dataset) |
-
-Examples:
-
-```bash
-# Full pipeline (simulations + NYC block if dataset present)
-python run_experiment_msprime.py --experiments all --n_reps 5 --epsilon 1.0
-
-# Simulated experiments only (no NYC-specific CSV)
-python run_experiment_msprime.py --experiments regular
-
-# NYC federation plots only (expects ../datasets/nyc_hospitals_w_organizations.csv)
-python run_experiment_msprime.py --experiments nyc
-```
-
-Figures are written under the chosen `output_dir` (by default, `figures/` at the repo root).
+MIT (see `LICENSE`). The datasets are third-party data under their own licenses (`datasets/README.md`).

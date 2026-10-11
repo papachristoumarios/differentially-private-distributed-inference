@@ -9,7 +9,13 @@ import os
 # Overleaf project root (two levels up from dp_gwas/): figures are written
 # straight into its log-linear/figures/.
 BASE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-S = json.load(open(BASE + "/code/results/region_composite.json"))   # written by run_region_gwas_composite.py
+CODE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # the code/ repo root
+import argparse
+ap = argparse.ArgumentParser()
+ap.add_argument("--json", default=os.path.join(CODE, "results", "region_composite.json"))
+ap.add_argument("--out_dir", default=os.path.join(CODE, "figures"))
+args = ap.parse_args(); os.makedirs(args.out_dir, exist_ok=True)
+S = json.load(open(args.json))   # written by run_region_gwas_composite.py
 g = S["grids"]
 
 PCOL, FCOL = "#2166ac", "#b2182b"
@@ -70,5 +76,5 @@ npw, _ = series("cohort", nn, "nodp", "power")
 twin_panel(ax[2], nn, pw, pwse, fd, fdse, npw, "Cohort size $N$", "Cohort size", "left")
 
 fig.tight_layout()
-out = BASE + "/log-linear/figures/gwas.pdf"
+out = os.path.join(args.out_dir, "gwas.pdf")
 fig.savefig(out, bbox_inches="tight"); print("saved", out)

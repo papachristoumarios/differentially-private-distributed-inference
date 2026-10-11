@@ -34,21 +34,23 @@ Scripts derive their paths from `__file__` — do not reintroduce absolute paths
 
 ```bash
 python -m venv .venv && source .venv/bin/activate
-pip install -U pip && pip install -r requirements.txt   # + jupyter for the notebook
+pip install -U pip && pip install -r requirements.txt   # pinned; includes nbconvert for the notebook
 ```
 
-Run the GWAS driver **from inside `dp_gwas/`** — default paths (`../figures`, `../datasets/...`) are relative to that directory:
+**`reproduce.sh` is the entry point** (`./reproduce.sh help`): `figures` rebuilds every paper figure
+from the shipped data and the cached `results/*.json` in minutes; `gwas-fig3` / `gwas-ec4` /
+`gwas-ec3` rerun the GWAS experiments (hours); `quick` is a reduced-size smoke test that writes to
+`results/quick/`; `paper` copies the manuscript's figures into `../log-linear/figures`. Every step's
+wall-clock time is appended to `results/runtimes.txt`. `PYTHON=` selects the interpreter (the
+isolated `.venv_dp/` is what Claude uses here), `WORKERS=` the parallel replicates.
 
-```bash
-cd dp_gwas
-python run_experiment_msprime.py                 # full suite → ../figures/*.pdf
-python run_experiment_msprime.py --experiments regular   # simulated experiments only (no dataset needed)
-python run_experiment_msprime.py --experiments nyc       # needs ../datasets/nyc_hospitals_w_organizations.csv
-```
-
-Flags: `--output_dir` (`../figures`), `--n_reps` (`5`), `--epsilon` (`1.0`), `--experiments` (`all|regular|nyc`). `run_experiment_msprime.sh` is a SLURM batch wrapper (64 CPUs, conda env `dp-social-learning`). There is no lint/test/build step; "running" means executing an experiment and inspecting the emitted figures.
-
-`msprime` needs a C toolchain; on failure use conda-forge's `msprime`.
+All drivers write to `code/figures/` and `code/results/` (never directly into the Overleaf
+project). Run the GWAS drivers **from inside `dp_gwas/`** (paths are relative to it); the NYC
+driver checkpoints each replicate in `results/nyc_region_reps/` and resumes. `results/` is
+shipped in git (it is the cached data behind the GWAS figures); `results/quick/` and the
+executed notebook copy are ignored. `msprime` needs a C toolchain; on failure use conda-forge's
+`msprime`. There is no lint/test/build step; "running" means executing a target and inspecting
+the emitted figures.
 
 ## Architecture
 
@@ -95,4 +97,4 @@ so heterogeneous center sizes do not change the DP calibration.
 
 ## Data
 
-`datasets/` holds real inputs (NYC hospitals CSV, US hospital locations/edges, MSKCC TMB study, IHAC meta). `datasets.zip` (~550 MB) and `datasets/` are gitignored-adjacent large artifacts — do not commit them. Figures land in `figures/` at the repo root by default.
+`datasets/` holds real inputs (NYC hospitals CSV, US hospital locations/edges, MSKCC TMB study, IHAC meta). Only the four inputs the paper uses are tracked (see `datasets/README.md`); `datasets.zip`, `IHAC_meta/` and `us_hospital_*.csv` are ignored and must not ship. Figures land in `figures/` at the repo root.

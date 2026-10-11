@@ -1,12 +1,20 @@
-lifelines
-matplotlib
-msprime
-netgraph
-networkx
-numpy
-openpyxl
-pandas
-scipy
-seaborn
-tqdm
-pypdf           # assembles the multi-panel paper figures from the per-panel PDFs (dpsl/compose.py)
+# Pinned to the versions the paper's figures were produced with (Python 3.11.4, macOS, Apple M2 Max).
+# Install:  python -m venv .venv && source .venv/bin/activate && pip install -U pip && pip install -r requirements.txt
+numpy==2.3.5
+scipy==1.17.1
+pandas==2.3.3
+matplotlib==3.11.1
+seaborn==0.13.2
+networkx==3.6.1
+netgraph==4.13.2        # network drawings of the beliefs (dpsl.plotting)
+lifelines==0.30.3       # Cox proportional hazards / Kaplan-Meier
+msprime==1.4.2          # coalescent genotype simulation (dp_gwas); needs a C toolchain, or use conda-forge
+tskit==1.0.3
+openpyxl==3.1.5         # pandas.read_excel backend for the Samstein et al. (2019) supplementary .xlsx
+tqdm==4.69.0
+pypdf==6.20.0           # assembles the multi-panel paper figures from per-panel PDFs (dpsl.compose)
+# Executing clinical_trials.ipynb from the command line (./reproduce.sh clinical)
+ipykernel==7.3.0
+nbconvert==7.17.1
+nbclient==0.11.0
+nbformat==5.10.4

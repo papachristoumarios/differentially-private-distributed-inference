@@ -13,8 +13,8 @@ import matplotlib.pyplot as plt
 BASE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 ap = argparse.ArgumentParser()
 ap.add_argument("--json", default=BASE + "/code/results/nyc_region.json")   # written by run_nyc_region_experiment.py
-ap.add_argument("--out_dir", default=BASE + "/log-linear/figures")
-args = ap.parse_args()
+ap.add_argument("--out_dir", default=BASE + "/code/figures")   # the repo's figures/; reproduce.sh paper copies to the paper
+args = ap.parse_args(); os.makedirs(args.out_dir, exist_ok=True)
 S = json.load(open(args.json))
 summ, cfg = S["summary"], S["config"]
 EPS = cfg["eps"]

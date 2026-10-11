@@ -16,7 +16,9 @@ import dp_gwas_core as C
 import region_skat as RS
 from stats import bh_reject
 
-ap = argparse.ArgumentParser(); ap.add_argument("--quick", action="store_true"); args = ap.parse_args()
+ap = argparse.ArgumentParser(); ap.add_argument("--quick", action="store_true")
+ap.add_argument("--out_json", default=None, help="results path (default code/results/region_composite.json)")
+args = ap.parse_args()
 N_MAX   = 6000 if args.quick else 25000
 N_REG, SNPS_PER_REG, N_CAUSAL_REG, N_CAUSAL_PER_REG = 30, 50, 6, 12
 N_REPS  = 2 if args.quick else 12
@@ -27,7 +29,8 @@ Q_FDR   = 0.05   # Benjamini-Hochberg target FDR (matches the main NYC study)
 H2_FLOOR = 0.03  # weakest associated region; the rest are graded up to h2_max
 RESULTS = os.path.join(os.pardir, "results")      # code/results/, alongside figures/
 os.makedirs(RESULTS, exist_ok=True)
-OUT = os.path.join(RESULTS, "region_composite.json")
+OUT = os.path.abspath(args.out_json) if args.out_json else os.path.join(RESULTS, "region_composite.json")
+os.makedirs(os.path.dirname(OUT), exist_ok=True)
 
 def sim_genotypes(seed):
     blocks, mafs, regions, off = [], [], [], 0

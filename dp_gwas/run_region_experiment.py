@@ -98,7 +98,8 @@ ax[2].legend(loc="upper left"); ax[2].grid(False)
 
 import seaborn as sns; sns.despine(fig)
 fig.tight_layout()
-OUT = "../../log-linear/figures/gwas_region_skat.pdf"
+OUT = os.path.join(os.pardir, "figures", "gwas_region_skat.pdf")   # code/figures/ (see reproduce.sh)
+os.makedirs(os.path.dirname(OUT), exist_ok=True)
 fig.savefig(OUT, bbox_inches="tight"); print("saved", OUT)
 print("non-private ceiling power=%.2f" % np_ceiling)
 print("region power:", [round(x,2) for x in reg_pw], "| per-SNP:", [round(x,2) for x in ps_pw])
