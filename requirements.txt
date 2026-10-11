@@ -9,3 +9,4 @@ pandas
 scipy
 seaborn
 tqdm
+pypdf           # assembles the multi-panel paper figures from the per-panel PDFs (dpsl/compose.py)

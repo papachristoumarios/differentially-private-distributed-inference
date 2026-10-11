@@ -9,12 +9,13 @@ The GWAS half of the paper lives in the separate ``dp_gwas`` package.
 
 from .cox import get_log_likelihood_cox, get_score_function_cox
 from .network import build_network
-from .plotting import PALETTE, apply_style, plot_beliefs_barplot, plot_beliefs_graph
+from .plotting import PALETTE, apply_style, panel_label, plot_beliefs_barplot, plot_beliefs_graph
 from .survival import distributed_survival_analysis, likelihood_ratio_test, tvd
 
 __all__ = [
     'PALETTE',
     'apply_style',
+    'panel_label',
     'build_network',
     'distributed_survival_analysis',
     'get_log_likelihood_cox',

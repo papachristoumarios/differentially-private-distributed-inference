@@ -85,3 +85,11 @@ def plot_beliefs_barplot(beliefs, labels, threshold, suptitle='', outfile=None, 
 
     if outfile is not None:
         fig.savefig(outfile, bbox_inches='tight')
+
+
+def panel_label(ax, letter, x=-0.18, y=1.04, fontsize=14):
+    """Bold panel letter ("A", "B", ...) at the top-left corner of `ax`, outside the axes box.
+    Coordinates are axes fractions, so the letter scales with the panel when figures are
+    composed into the paper's multi-panel figures (see dpsl.compose)."""
+    return ax.text(x, y, letter, transform=ax.transAxes, fontsize=fontsize, fontweight="bold",
+                   va="bottom", ha="left", clip_on=False)
