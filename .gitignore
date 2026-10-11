@@ -150,3 +150,6 @@ results/clinical_trials.executed.ipynb
 # Large local datasets (not used by the experiment code; too big for GitHub)
 datasets/IHAC_meta/
 datasets/us_hospital_*.csv
+
+# IJDS reproducibility report (submitted separately, not part of the code)
+IJDS_Reproducibility*.docx
