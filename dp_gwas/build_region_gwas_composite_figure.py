@@ -8,7 +8,6 @@ import matplotlib.pyplot as plt
 import os
 # Overleaf project root (two levels up from dp_gwas/): figures are written
 # straight into its log-linear/figures/.
-BASE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 CODE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # the code/ repo root
 import argparse
 ap = argparse.ArgumentParser()

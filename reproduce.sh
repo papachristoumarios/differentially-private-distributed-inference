@@ -35,7 +35,7 @@ RUNTIMES=$PWD/results/runtimes.txt   # absolute: targets cd into dp_gwas/
 say() { printf '\n== %s\n' "$*"; }
 timed() {  # timed <label> <command...>
   local label=$1; shift; local t0=$SECONDS
-  "$@"
+  "$@" || { printf -- '!! FAILED: %s (after %d s)\n' "$label" $((SECONDS - t0)) | tee -a "$RUNTIMES"; return 1; }
   printf -- '-- %s: %d s\n' "$label" $((SECONDS - t0)) | tee -a "$RUNTIMES"
 }
 

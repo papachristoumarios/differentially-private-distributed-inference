@@ -8,12 +8,11 @@ import numpy as np, pandas as pd
 import matplotlib; matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-# Overleaf project root (two levels up from dp_gwas/): figures are written
-# straight into its log-linear/figures/.
-BASE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+# Repo root (one level up from dp_gwas/); the repo may be checked out under any directory name.
+CODE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ap = argparse.ArgumentParser()
-ap.add_argument("--json", default=BASE + "/code/results/nyc_region.json")   # written by run_nyc_region_experiment.py
-ap.add_argument("--out_dir", default=BASE + "/code/figures")   # the repo's figures/; reproduce.sh paper copies to the paper
+ap.add_argument("--json", default=os.path.join(CODE, "results", "nyc_region.json"))   # written by run_nyc_region_experiment.py
+ap.add_argument("--out_dir", default=os.path.join(CODE, "figures"))   # reproduce.sh paper copies the figures into the manuscript
 args = ap.parse_args(); os.makedirs(args.out_dir, exist_ok=True)
 S = json.load(open(args.json))
 summ, cfg = S["summary"], S["config"]
@@ -21,7 +20,7 @@ EPS = cfg["eps"]
 QF = cfg.get("q_fdr", 0.15)   # Benjamini-Hochberg target FDR level
 N_REPS = cfg.get("n_reps")
 CI = 1.96   # error bars: 95% confidence interval = CI * standard error
-h = pd.read_csv(BASE + "/code/datasets/nyc_hospitals_w_organizations.csv").sort_values("BEDS", ascending=False)
+h = pd.read_csv(os.path.join(CODE, "datasets", "nyc_hospitals_w_organizations.csv")).sort_values("BEDS", ascending=False)
 org = h.groupby("ORGANIZATION")["BEDS"].sum().sort_values(ascending=False)
 
 PCOL, FCOL = "#2166ac", "#b2182b"
