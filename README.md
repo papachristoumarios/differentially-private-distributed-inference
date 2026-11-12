@@ -1,7 +1,7 @@
 # dp-social-learning
 
 Code and data for **"Differentially Private Distributed Inference for Multicenter Clinical
-Studies"** (Marios Papachristou and M. Amin Rahimian, *INFORMS Journal on Data Science*).
+Studies"** (anonymous submission to the *INFORMS Journal on Data Science*).
 
 The repository reproduces every figure of the paper:
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Reproduce the figures of
 #   "Differentially Private Distributed Inference for Multicenter Clinical Studies"
-#   (Papachristou & Rahimian, INFORMS Journal on Data Science)
+#   (anonymous submission, INFORMS Journal on Data Science)
 #
 # Usage:  ./reproduce.sh [target ...]        (run from any directory; uses the active Python env)
 #
