@@ -82,6 +82,22 @@ to floating-point differences across BLAS builds and `msprime` versions.
 Please cite the paper and the repository. Repository and data DOIs are assigned by the INFORMS
 Publication Office; see the reproducibility report accompanying the article.
 
+## Use of generative AI
+
+Parts of this repository were developed with the assistance of Anthropic's Claude
+(Claude Fable 5.1 and Claude Opus 5.5, via Claude Code). The assistant was used to
+refactor the experiment code into the `dpsl/` library, to restructure and parallelize
+the experiment drivers in `dp_gwas/` (checkpointing, cached results, and the reported
+number of replicates), to write the figure-assembly code and `reproduce.sh`, to pin
+the software environment, and to draft the documentation and the reproducibility
+report.
+
+The methods, the privacy mechanisms and their sensitivity calibrations, the
+experimental design, and the interpretation of the results are the authors'. The
+authors reviewed all AI-assisted code and text, verified that the experiments
+reproduce the figures in the paper (see `reproduce.sh` and the cached results in
+`results/`), and take full responsibility for the contents of this repository.
+
 ## License
 
 MIT (see `LICENSE`). The datasets are third-party data under their own licenses (`datasets/README.md`).
