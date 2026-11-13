@@ -7,6 +7,7 @@ import from here, so the inference lives in exactly one place.
 The GWAS half of the paper lives in the separate ``dp_gwas`` package.
 """
 
+from .data import fetch_samstein2019
 from .cox import get_log_likelihood_cox, get_score_function_cox
 from .network import build_network
 from .plotting import PALETTE, apply_style, panel_label, plot_beliefs_barplot, plot_beliefs_graph
@@ -18,6 +19,7 @@ __all__ = [
     'panel_label',
     'build_network',
     'distributed_survival_analysis',
+    'fetch_samstein2019',
     'get_log_likelihood_cox',
     'get_score_function_cox',
     'likelihood_ratio_test',

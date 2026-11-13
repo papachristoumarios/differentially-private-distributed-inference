@@ -8,12 +8,12 @@ import numpy as np, pandas as pd, networkx as nx
 from lifelines import CoxPHFitter, KaplanMeierFitter
 import heterogeneous_federation as hf
 import matplotlib.pyplot as plt, seaborn as sns
-from dpsl import PALETTE as palette, apply_style
+from dpsl import PALETTE as palette, apply_style, fetch_samstein2019
 apply_style()
 
 # ---- prepare the Samstein et al. (2019) TMB cohort ----
 def load_tmb_adjusted():
-    d = pd.read_excel("datasets/41588_2018_312_MOESM3_ESM.xlsx", header=1)
+    d = pd.read_excel(fetch_samstein2019(), header=1)
     d = d.rename(columns={"SURVIVAL_MONTHS": "time", "SURVIVAL_EVENT": "event"})
     d = d[d["time"] > 0].copy()
     d["TMB_high"] = (d["TMB"] >= d["TMB"].quantile(0.80)).astype(float)   # top quintile

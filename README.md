@@ -26,6 +26,10 @@ pip install -r requirements.txt  # pinned to the versions the figures were produ
 `msprime` needs a C toolchain; if `pip install` fails, install build essentials (e.g. `gcc`) or
 use a conda environment with `msprime` from conda-forge. Everything runs on CPU.
 
+The first run of the notebook needs internet access: it downloads one input file, Supplementary
+Table 3 of Samstein et al. (2019), from the publisher and verifies its checksum (see
+`datasets/README.md`). All other data are in `datasets/`.
+
 ## Reproducing the figures
 
 `reproduce.sh` runs each step from the active environment and appends the wall-clock time of
