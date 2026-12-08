@@ -42,7 +42,7 @@ t_clinical() {
   say "clinical_trials.ipynb (Figures 1, 2, EC runtime, EC cancer cohort)"
   # Register this interpreter as the notebook's kernel so the notebook runs in the env that has
   # the pinned dependencies, whatever other Jupyter kernels exist on the machine.
-  "$PY" -m ipykernel install --sys-prefix --name python3 --display-name "Python 3 (dp-social-learning)" >/dev/null
+  "$PY" -m ipykernel install --sys-prefix --name python3 --display-name "Python 3 (dp-distributed-inference)" >/dev/null
   timed "clinical notebook" "$PY" -m jupyter nbconvert --to notebook --execute \
       --ExecutePreprocessor.timeout=-1 --ExecutePreprocessor.kernel_name=python3 \
       --output results/clinical_trials.executed.ipynb clinical_trials.ipynb

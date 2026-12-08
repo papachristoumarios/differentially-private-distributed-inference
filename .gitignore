@@ -157,3 +157,6 @@ IJDS_Reproducibility*.docx
 # Samstein et al. (2019) Supplementary Table 3: publisher material, downloaded on first use by
 # dpsl.fetch_samstein2019() (checksum-verified), not redistributed
 datasets/41588_2018_312_MOESM3_ESM.xlsx
+
+# Internal working notes, not part of the package
+CLAUDE.md

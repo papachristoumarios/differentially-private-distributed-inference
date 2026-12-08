@@ -1,4 +1,4 @@
-# dp-social-learning
+# dp-distributed-inference
 
 Code and data for **"Differentially Private Distributed Inference for Multicenter Clinical
 Studies"** (anonymous submission to the *INFORMS Journal on Data Science*).

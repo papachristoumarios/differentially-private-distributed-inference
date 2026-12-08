@@ -38,7 +38,7 @@ def fetch_samstein2019(path=SAMSTEIN2019_PATH, url=SAMSTEIN2019_URL):
     """
     if not os.path.exists(path):
         print(f"downloading Samstein et al. (2019) Supplementary Table 3 to {path}")
-        req = urllib.request.Request(url, headers={"User-Agent": "dp-social-learning"})
+        req = urllib.request.Request(url, headers={"User-Agent": "dp-distributed-inference"})
         tmp = path + ".part"
         with urllib.request.urlopen(req, timeout=60) as r, open(tmp, "wb") as f:
             f.write(r.read())

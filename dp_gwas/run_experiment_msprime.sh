@@ -11,7 +11,7 @@
 
 module load mamba/latest
 
-source activate dp-social-learning
+source activate dp-distributed-inference
 
 OUTDIR="../figures"
 
