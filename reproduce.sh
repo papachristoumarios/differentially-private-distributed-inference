@@ -9,12 +9,11 @@
 #                 (results/*.json). Minutes.  = clinical + gwas-figures
 #   clinical      Execute clinical_trials.ipynb top to bottom -> Figure 1, Figure 2, the runtime
 #                 figure (EC), the cancer-cohort figure (EC) and the appendix survival figures.
-#   gwas-figures  Draw Figure 3, Figure EC.4 and Figure EC.5 from the cached results. Seconds.
-#   gwas-ec3      Run the region-SKAT mechanism demo -> figures/gwas_region_skat.pdf (Figure EC.3).
-#   gwas-fig3     Rerun the NYC federation study (100 replicates) -> Figure 3 and Figure EC.5.
+#   gwas-figures  Draw Figure 3, Figure EC.3, Figure EC.4 and Figure EC.5 from the cached results. Seconds.
+#   gwas-nyc      Rerun the NYC federation study (100 replicates) -> Figure 3, Figure EC.4 and Figure EC.5.
 #                 Hours; checkpoints per replicate in results/nyc_region_reps/ and resumes.
-#   gwas-ec4      Rerun the parameter sweeps (12 replicates) -> Figure EC.4. About an hour.
-#   gwas-full     = gwas-ec3 + gwas-fig3 + gwas-ec4 (recomputes the cached results from scratch).
+#   gwas-sweeps   Rerun the parameter sweeps (12 replicates) -> Figure EC.3. Under an hour.
+#   gwas-full     = gwas-nyc + gwas-sweeps (recomputes the cached results from scratch).
 #   all           = clinical + gwas-full
 #   quick         Reduced-size smoke test of the GWAS pipeline (writes to results/quick/, never
 #                 touches the cached results). A few minutes.
@@ -22,7 +21,7 @@
 #                 this checkout sits inside the Overleaf project).
 #
 # Environment variables:  PYTHON (interpreter, default: python)   WORKERS (parallel replicates
-# for gwas-fig3, default 4; each worker needs ~2.5 GB of RAM).
+# for gwas-nyc and gwas-sweeps, default 4; each worker needs ~2.5 GB of RAM).
 set -euo pipefail
 cd "$(dirname "$0")"
 PY=${PYTHON:-python}
@@ -50,26 +49,24 @@ t_clinical() {
 }
 
 t_gwas_figures() {
-  say "Figure 3 / EC.5 and Figure EC.4 from cached results"
-  ( cd dp_gwas && timed "build Fig 3 + EC.5" "$PY" build_nyc_region_figure.py \
-               && timed "build Fig EC.4"     "$PY" build_region_gwas_composite_figure.py )
+  say "Figure 3 / EC.4 / EC.5 and Figure EC.3 from cached results"
+  ( cd dp_gwas && timed "build Fig 3 + EC.4 + EC.5" "$PY" build_nyc_region_figure.py \
+               && timed "build Fig EC.3"            "$PY" build_region_gwas_composite_figure.py )
 }
 
-t_gwas_ec3()  { say "Figure EC.3 (region-SKAT mechanism demo)"
-                ( cd dp_gwas && timed "run Fig EC.3" "$PY" run_region_experiment.py ); }
-t_gwas_fig3() { say "NYC federation study, 100 replicates (Figure 3, Figure EC.5)"
-                ( cd dp_gwas && timed "run Fig 3 + EC.5 (100 reps)" "$PY" run_nyc_region_experiment.py --n_reps 100 --workers "$WORKERS" \
-                             && timed "build Fig 3 + EC.5" "$PY" build_nyc_region_figure.py ); }
-t_gwas_ec4()  { say "Parameter sweeps, 12 replicates (Figure EC.4)"
-                ( cd dp_gwas && timed "run Fig EC.4 (12 reps)" "$PY" run_region_gwas_composite.py \
-                             && timed "build Fig EC.4" "$PY" build_region_gwas_composite_figure.py ); }
+t_gwas_nyc()    { say "NYC federation study, 100 replicates (Figure 3, Figure EC.4, Figure EC.5)"
+                  ( cd dp_gwas && timed "run Fig 3 + EC.4 + EC.5 (100 reps)" "$PY" run_nyc_region_experiment.py --n_reps 100 --workers "$WORKERS" \
+                               && timed "build Fig 3 + EC.4 + EC.5" "$PY" build_nyc_region_figure.py ); }
+t_gwas_sweeps() { say "Parameter sweeps, 12 replicates (Figure EC.3)"
+                  ( cd dp_gwas && timed "run Fig EC.3 (12 reps)" "$PY" run_region_gwas_composite.py --workers "$WORKERS" \
+                               && timed "build Fig EC.3" "$PY" build_region_gwas_composite_figure.py ); }
 t_quick() {
   say "quick smoke test (reduced sizes, results/quick/)"
   mkdir -p results/quick figures/quick
   ( cd dp_gwas \
     && timed "quick NYC"       "$PY" run_nyc_region_experiment.py --quick --workers 2 --out_json ../results/quick/nyc_region.json \
     && timed "quick NYC build" "$PY" build_nyc_region_figure.py --json ../results/quick/nyc_region.json --out_dir ../figures/quick \
-    && timed "quick sweeps"    "$PY" run_region_gwas_composite.py --quick --out_json ../results/quick/region_composite.json \
+    && timed "quick sweeps"    "$PY" run_region_gwas_composite.py --quick --workers 2 --out_json ../results/quick/region_composite.json \
     && timed "quick sweeps build" "$PY" build_region_gwas_composite_figure.py --json ../results/quick/region_composite.json --out_dir ../figures/quick )
 }
 t_paper() {
@@ -78,7 +75,7 @@ t_paper() {
   say "copying the manuscript's figures to $dest"
   for f in hiv_km_one_hospital_adj hiv_km_centralized_adj hiv_loghr_adjusted \
            clinical_trials_adjusted_labeled runtime_atsg runtime_tmb_composite tmb_adjusted_labeled \
-           gwas_region_skat gwas gwas_hospitals_1 gwas_hospitals_2; do
+           gwas gwas_hospitals_1 gwas_hospitals_2 gwas_hospitals_knn; do
     cp -v "figures/$f.pdf" "$dest/"
   done
 }
@@ -89,11 +86,10 @@ for target in "$@"; do
     figures)      t_clinical; t_gwas_figures ;;
     clinical)     t_clinical ;;
     gwas-figures) t_gwas_figures ;;
-    gwas-ec3)     t_gwas_ec3 ;;
-    gwas-fig3)    t_gwas_fig3 ;;
-    gwas-ec4)     t_gwas_ec4 ;;
-    gwas-full)    t_gwas_ec3; t_gwas_fig3; t_gwas_ec4 ;;
-    all)          t_clinical; t_gwas_ec3; t_gwas_fig3; t_gwas_ec4 ;;
+    gwas-nyc)     t_gwas_nyc ;;
+    gwas-sweeps)  t_gwas_sweeps ;;
+    gwas-full)    t_gwas_nyc; t_gwas_sweeps ;;
+    all)          t_clinical; t_gwas_nyc; t_gwas_sweeps ;;
     quick)        t_quick ;;
     paper)        t_paper ;;
     -h|--help|help) sed -n '2,27p' "$0" ;;

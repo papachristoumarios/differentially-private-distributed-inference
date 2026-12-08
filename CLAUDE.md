@@ -38,8 +38,8 @@ pip install -U pip && pip install -r requirements.txt   # pinned; includes nbcon
 ```
 
 **`reproduce.sh` is the entry point** (`./reproduce.sh help`): `figures` rebuilds every paper figure
-from the shipped data and the cached `results/*.json` in minutes; `gwas-fig3` / `gwas-ec4` /
-`gwas-ec3` rerun the GWAS experiments (hours); `quick` is a reduced-size smoke test that writes to
+from the shipped data and the cached `results/*.json` in minutes; `gwas-nyc` / `gwas-sweeps`
+rerun the GWAS experiments (hours); `quick` is a reduced-size smoke test that writes to
 `results/quick/`; `paper` copies the manuscript's figures into `../log-linear/figures`. Every step's
 wall-clock time is appended to `results/runtimes.txt`. `PYTHON=` selects the interpreter (the
 isolated `.venv_dp/` is what Claude uses here), `WORKERS=` the parallel replicates.
@@ -62,6 +62,18 @@ Two files carry the whole GWAS pipeline:
 **Communication topologies** (`make_adjacency`): `complete`, `ring`, `star`, `scale-free`, `small-world`, `random` (all made doubly-stochastic via Metropolis-Hastings / Sinkhorn), plus geographic `knn`/`county`/`organization` (via `build_geographic_adjacency`, needs a `hospitals` kwarg with coordinates). Convergence horizon `T` defaults to a bound derived from the spectral gap of `A`.
 
 `dp_gwas/stats.py` holds `bh_reject` (Benjamini-Hochberg), shared by the region drivers.
+
+**The paper's GWAS figures use `dp_gwas/region_skat.py`, not the per-SNP path above.** It implements
+the release of Theorem EC.5 exactly: each center clips every individual's weighted score contribution
+in L1 to a constant `C1` fixed in advance (pilot simulation, `pilot_clip_constant`), adds
+Laplace(2 C1 K/eps) to the M-dimensional score vector, and the region statistics
+(`region_statistics`, debiased), the belief exchange (`log_odds_after_exchange`) and the permutation
+null are post-processing. Genotypes are standardized with a public reference panel
+(`simulate_msprime_gwas_data(n_reference=...)`) and phenotypes with fixed reference values, so a
+contribution depends on one individual only. Until 2026-12 the drivers clipped the per-individual
+terms of the quadratic form and noised the region statistic with a data-dependent `C1`; that release
+was NOT eps-DP (a single individual could move it by several times the calibrated sensitivity). Do
+not reintroduce noise at the statistic level or a data-calibrated clip.
 
 **Center sizing (`split_data_across_centers`).** `mode="random"` (equal-size shards) and `mode="stratified"` (sorted by phenotype, contiguous blocks) ignore `weights`; `mode="weighted"` sizes center *i* proportionally to `weights[i]` by largest-remainder apportionment. The NYC study needs `weighted` — the paper states cohorts are proportional to bed counts — so passing `weights=` with any other mode now raises instead of silently no-opping. Add new size heterogeneity here, not in a driver-local helper.
 

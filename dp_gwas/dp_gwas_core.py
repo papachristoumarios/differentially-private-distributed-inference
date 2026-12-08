@@ -47,6 +47,38 @@ def _standardise(G_raw: np.ndarray, mafs: np.ndarray) -> np.ndarray:
     sd_g  = np.where(sd_g < 1e-8, 1.0, sd_g)
     return (G_raw.astype(np.float64) - mu_g) / sd_g
 
+def _standardise_ref(G_raw: np.ndarray, freq_ref: np.ndarray) -> np.ndarray:
+    """Standardise with FIXED reference allele frequencies (from a public panel), so that the
+    standardised genotype of an individual depends on that individual's genotype only."""
+    mu_g = 2.0 * freq_ref
+    sd_g = np.sqrt(2.0 * freq_ref * (1.0 - freq_ref))
+    sd_g = np.where(sd_g < 1e-8, 1.0, sd_g)
+    return (G_raw.astype(np.float64) - mu_g) / sd_g
+
+def _select_variants(
+    mafs: np.ndarray,
+    n_common_target: int,
+    n_rare_target: int,
+    maf_common_min: float,
+    maf_min_abs: float,
+    seed: int,
+) -> np.ndarray:
+    """Indices (sorted) of a stratified random subsample of variants: n_common with
+    MAF >= maf_common_min and n_rare with maf_min_abs <= MAF < maf_common_min."""
+    rng = np.random.default_rng(seed)
+    common_pool = np.where(mafs >= maf_common_min)[0]
+    rare_pool   = np.where((mafs >= maf_min_abs) & (mafs < maf_common_min))[0]
+    n_common = min(n_common_target, len(common_pool))
+    n_rare   = min(n_rare_target,   len(rare_pool))
+    if n_common < n_common_target:
+        warnings.warn(
+            f"Only {n_common} common SNPs available (wanted {n_common_target}).",
+            RuntimeWarning, stacklevel=3,
+        )
+    sel_common = rng.choice(common_pool, size=n_common, replace=False) if n_common > 0 else np.array([], dtype=int)
+    sel_rare   = rng.choice(rare_pool,   size=n_rare,   replace=False) if n_rare   > 0 else np.array([], dtype=int)
+    return np.sort(np.concatenate([sel_common, sel_rare]))
+
 def subsample_variants_stratified(
     G_raw: np.ndarray,
     mafs: np.ndarray,
@@ -56,23 +88,7 @@ def subsample_variants_stratified(
     maf_min_abs: float = 1e-4,
     seed: int = 0,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-    rng = np.random.default_rng(seed)
-    common_pool = np.where(mafs >= maf_common_min)[0]
-    rare_pool   = np.where((mafs >= maf_min_abs) & (mafs < maf_common_min))[0]
-
-    n_common = min(n_common_target, len(common_pool))
-    n_rare   = min(n_rare_target,   len(rare_pool))
-
-    if n_common < n_common_target:
-        warnings.warn(
-            f"Only {n_common} common SNPs available (wanted {n_common_target}).",
-            RuntimeWarning, stacklevel=3,
-        )
-
-    sel_common = rng.choice(common_pool, size=n_common, replace=False) if n_common > 0 else np.array([], dtype=int)
-    sel_rare   = rng.choice(rare_pool,   size=n_rare,   replace=False) if n_rare   > 0 else np.array([], dtype=int)
-
-    keep = np.sort(np.concatenate([sel_common, sel_rare]))
+    keep = _select_variants(mafs, n_common_target, n_rare_target, maf_common_min, maf_min_abs, seed)
     m    = mafs[keep]
     return G_raw[:, keep], m, m < maf_common_min, m >= maf_common_min
 
@@ -131,25 +147,50 @@ def simulate_msprime_gwas_data(
     maf_rare_threshold: float = 0.01,
     n_common_target: int | None = None,
     n_rare_target:   int | None = None,
+    n_reference: int = 0,
+    min_reference_count: int = 5,
 ) -> dict:
+    """Simulate one genomic region. With ``n_reference > 0`` the coalescent draw contains
+    ``n_reference`` extra individuals that form a PUBLIC reference panel: variant selection, the
+    allele frequencies used to standardise genotypes, and the returned ``mafs`` (hence the SKAT
+    weights) all come from the panel only, and the panel is not part of the returned cohort. The
+    standardised genotype of a study individual then depends on nobody else's data, which is what
+    the per-individual decomposition behind the DP mechanism (Theorem EC.5) requires. Only variants
+    with at least ``min_reference_count`` minor alleles in the panel are eligible (the usual
+    minimum-allele-count QC: a frequency estimated from one or two panel copies is too noisy to
+    standardise with). The phenotype is generated on the cohort's own standardised scale (nature
+    does not know the panel), and ``std_affine = (a, b)`` maps the returned panel-standardised
+    genotypes to that scale column-wise, g_cohort = a * g_ref + b. With the default
+    ``n_reference = 0`` the cohort's own frequencies are used throughout (legacy behaviour)."""
     rng = np.random.default_rng(seed)
 
     n_common = n_common_target if n_common_target is not None else n_snps // 2
     n_rare   = n_rare_target   if n_rare_target   is not None else n_snps - n_common
 
-    G_raw, mafs_all = simulate_msprime_haplotypes(n_individuals=n_individuals, seed=seed)
+    G_raw, mafs_all = simulate_msprime_haplotypes(n_individuals=n_individuals + n_reference, seed=seed)
+    if n_reference > 0:
+        G_ref, G_raw = G_raw[:n_reference], G_raw[n_reference:]
+        freq_ref = G_ref.mean(axis=0) / 2.0
+        mafs_all = np.minimum(freq_ref, 1.0 - freq_ref)
 
+    maf_min_abs = min_reference_count / (2.0 * n_reference) if n_reference > 0 else 1e-4
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        G_raw, mafs, rare_mask, common_mask = subsample_variants_stratified(
-            G_raw, mafs_all,
-            n_common_target=n_common,
-            n_rare_target=n_rare,
-            maf_common_min=maf_rare_threshold,
-            seed=seed,
-        )
+        keep = _select_variants(mafs_all, n_common, n_rare, maf_rare_threshold, maf_min_abs, seed)
+    G_raw = G_raw[:, keep]
+    mafs = mafs_all[keep]
+    rare_mask, common_mask = mafs < maf_rare_threshold, mafs >= maf_rare_threshold
     M = G_raw.shape[1]
-    G_std = _standardise(G_raw, mafs)
+    if n_reference > 0:
+        G_std = _standardise_ref(G_raw, freq_ref[keep])
+        f_c = G_raw.mean(axis=0) / 2.0                       # cohort frequencies: phenotype scale only
+        sd_c = np.sqrt(2.0 * f_c * (1.0 - f_c)); sd_c = np.where(sd_c < 1e-8, 1.0, sd_c)
+        sd_r = np.sqrt(2.0 * freq_ref[keep] * (1.0 - freq_ref[keep])); sd_r = np.where(sd_r < 1e-8, 1.0, sd_r)
+        std_affine = (sd_r / sd_c, (2.0 * freq_ref[keep] - 2.0 * f_c) / sd_c)
+        G_pheno = G_std * std_affine[0] + std_affine[1]      # cohort-standardised, for the phenotype
+    else:
+        G_std = _standardise(G_raw, mafs)
+        std_affine = (np.ones(M), np.zeros(M)); G_pheno = G_std
 
     rare_idx   = np.where(rare_mask)[0]
     common_idx = np.where(common_mask)[0]
@@ -164,7 +205,8 @@ def simulate_msprime_gwas_data(
     beta = np.zeros(M)
     per_snp_var = h2 / max(len(causal_idx_arr), 1)
     beta[causal_idx_arr] = rng.normal(0, np.sqrt(per_snp_var), size=len(causal_idx_arr))
-    linear_pred = G_std @ beta
+    linear_pred = G_pheno @ beta
+    del G_pheno
 
     if binary_trait:
         prob = 1.0 / (1.0 + np.exp(-linear_pred))
@@ -174,7 +216,7 @@ def simulate_msprime_gwas_data(
         y = linear_pred + rng.normal(0, np.sqrt(max(1.0 - h2, 1e-6)), size=n_individuals)
 
     return dict(G_std=G_std, y=y, beta=beta, causal_idx=causal_idx_arr,
-                mafs=mafs, rare_mask=rare_mask, common_mask=common_mask)
+                mafs=mafs, rare_mask=rare_mask, common_mask=common_mask, std_affine=std_affine)
 
 
 def split_data_across_centers(
@@ -194,9 +236,31 @@ def split_data_across_centers(
                       sizes sum to n exactly. Subjects are assigned by random permutation,
                       so the case mix is homogeneous and only the sizes differ.
     """
+    chunks = center_index_sets(data["G_std"].shape[0], n_centers, mode=mode, seed=seed,
+                               weights=weights, y=data["y"])
+    centers = []
+    for idx in chunks:
+        centers.append({
+            "G_std": data["G_std"][idx],
+            "y":     data["y"][idx],
+            "beta":  data["beta"],
+            "causal_idx": data["causal_idx"],
+            "mafs":  data["mafs"],
+        })
+    return centers
+
+
+def center_index_sets(
+    n: int,
+    n_centers: int,
+    mode: Literal["random", "stratified", "weighted"] = "random",
+    seed: int = 0,
+    weights: np.ndarray = None,
+    y: np.ndarray = None,
+) -> list[np.ndarray]:
+    """The subject index set of every center (see ``split_data_across_centers`` for the modes).
+    ``y`` is only needed for ``mode='stratified'``."""
     rng = np.random.default_rng(seed)
-    n = data["G_std"].shape[0]
-    y = data["y"]
 
     if weights is not None and mode != "weighted":
         raise ValueError(
@@ -208,6 +272,8 @@ def split_data_across_centers(
         perm = rng.permutation(n)
         counts = None
     elif mode == "stratified":
+        if y is None:
+            raise ValueError("mode='stratified' requires y=")
         perm = np.argsort(y)
         counts = None
     elif mode == "weighted":
@@ -233,18 +299,8 @@ def split_data_across_centers(
     else:
         raise ValueError(f"Unknown mode: {mode}")
 
-    chunks = (np.array_split(perm, n_centers) if counts is None
-              else np.split(perm, np.cumsum(counts)[:-1]))
-    centers = []
-    for idx in chunks:
-        centers.append({
-            "G_std": data["G_std"][idx],
-            "y":     data["y"][idx],
-            "beta":  data["beta"],
-            "causal_idx": data["causal_idx"],
-            "mafs":  data["mafs"],
-        })
-    return centers
+    return (np.array_split(perm, n_centers) if counts is None
+            else np.split(perm, np.cumsum(counts)[:-1]))
 
 
 def score_stats_precompute(y: np.ndarray, binary: bool = False) -> dict:
@@ -501,7 +557,11 @@ def make_adjacency(n: int, topology: str = "complete", seed: int = 0, add_I=Fals
     else:
         raise ValueError(f"Unknown topology: {topology}")
     if add_I:
-        A = A + np.eye(n)
+        # Lazy (self-loop) weights (A + I) / 2 as in the paper: keeps the matrix doubly stochastic and
+        # primitive. (Until 2026-10 this returned A + I, i.e. row sums of 2, which doubled every
+        # center's log-odds per iteration; harmless for the network-mean statistic, but wrong for
+        # per-center beliefs.)
+        A = (A + np.eye(n)) / 2.0
 
     return A
 

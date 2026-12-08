@@ -74,30 +74,33 @@ def make_fig(keyA, titleA, locA, keyB, titleB, locB, out, with_beds):
     fig.savefig(out, bbox_inches="tight"); print("saved", out)
 
 def make_knn_fig(out):
-    """kNN sweep (response to R2-3): hospital-level network (n=84) with k=3, 6, 16 nearest
-    neighbors, against the organization-level complete network (n=16) as the reference."""
-    series = [("hosp_knn",   "Hospital-level, $k=3$",  "#92c5de", "o", "-"),
-              ("hosp_knn6",  "Hospital-level, $k=6$",  "#4393c3", "s", "-"),
-              ("hosp_knn16", "Hospital-level, $k=16$", "#2166ac", "^", "-"),
-              ("org_complete", "Organization-level (complete)", "#4d4d4d", "D", "--")]
+    """Neighborhood-size sweep (response to R2-3), PER-CENTER read-out: what each hospital holds after
+    T iterations, tested against its own permutation null. Hospital-level network (n=84) with k=3, 6,
+    16 nearest neighbors and fully connected, against the organization-level complete network (n=16).
+    (The consensus statistic of Fig. 3 is graph-invariant, so the sweep is only informative here.)"""
+    series = [("hosp_knn",      "Hospital-level, $k=3$",         "#c6dbef", "o", "-"),
+              ("hosp_knn6",     "Hospital-level, $k=6$",         "#6baed6", "s", "-"),
+              ("hosp_knn16",    "Hospital-level, $k=16$",        "#2171b5", "^", "-"),
+              ("hosp_complete", "Hospital-level, complete",      "#08306b", "v", "-"),
+              ("org_complete",  "Organization-level, complete",  "#4d4d4d", "D", "--")]
     series = [t for t in series if t[0] in summ]
     fig, (axA, axB) = plt.subplots(1, 2, figsize=(10, 4.1))
     for key, lab, col, mk, ls in series:
         d = summ[key]
-        for ax, stat in ((axA, "power"), (axB, "fdr")):
+        for ax, stat in ((axA, "power_center"), (axB, "fdr_center")):
             y = [d[str(e)][stat] for e in EPS]; ye = [CI * d[str(e)][stat + "_se"] for e in EPS]
             ax.errorbar(EPS, y, yerr=ye, marker=mk, ls=ls, lw=2.0, capsize=3, color=col, label=lab)
-        axA.axhline(d["inf"]["power"], color=col, ls=":", lw=1.2)   # non-private power ceiling per topology
+        axA.axhline(d["inf"]["power_center"], color=col, ls=":", lw=1.0)   # non-private per-center ceiling
     axB.axhline(QF, color=FCOL, ls=(0, (1, 2)), lw=1.2)
     axB.text(0.03, QF, r"$\mathrm{FDR}=%g$" % QF, transform=axB.get_yaxis_transform(), ha="left", va="bottom", color=FCOL, fontsize=11)
     letter(axA, "A"); letter(axB, "B")
-    axA.set_ylabel("Power"); axB.set_ylabel("FDR")
+    axA.set_ylabel("Power (per center)"); axB.set_ylabel("FDR (per center)")
     axA.set_ylim(-0.03, 1.08); axB.set_ylim(-0.012, 0.3)
     axA.set_title("Power vs. neighborhood size"); axB.set_title("FDR vs. neighborhood size")
     for ax in (axA, axB):
         ax.set_xscale("log"); ax.set_xlabel(r"Privacy budget $\varepsilon$"); ax.grid(False)
         ax.spines["top"].set_visible(False); ax.spines["right"].set_visible(False)
-    axA.legend(loc="upper left", frameon=False, fontsize=10)
+    axA.legend(loc="upper left", frameon=False, fontsize=9)
     fig.tight_layout(); fig.savefig(out, bbox_inches="tight"); print("saved", out)
 
 plt.rcParams.update({"font.size": 13, "axes.labelsize": 14, "axes.titlesize": 14,
@@ -110,12 +113,16 @@ make_fig("org_complete", "Organization-level (complete, $n=%d$)" % ORG_N, "cente
 make_fig("org_star",      "Organization-level (star, $n=%d$)" % ORG_N, "center right",
          "hosp_complete", "Hospital-level (complete, $n=%d$)" % HOSP_N, "upper left",
          OUT + "/gwas_hospitals_2.pdf", with_beds=False)
-if "hosp_knn16" in summ:
+if "hosp_knn16" in summ and "power_center" in summ["hosp_knn16"]["1.0"]:
     make_knn_fig(OUT + "/gwas_hospitals_knn.pdf")
 
 print("replicates:", N_REPS, "| error bars: %.2f s.e. (95%% CI)" % CI)
 for name in summ:
     d = summ[name]
-    print("%-14s nonpriv=%.2f | eps1 pw=%.2f±%.2f fdr=%.2f | eps3 pw=%.2f±%.2f | eps10 pw=%.2f±%.2f fdr=%.2f" %
+    print("%-14s consensus nonpriv=%.2f | eps1 pw=%.2f±%.2f fdr=%.2f | eps3 pw=%.2f±%.2f | eps10 pw=%.2f±%.2f fdr=%.2f" %
           (name, d["inf"]["power"], d["1.0"]["power"], CI*d["1.0"]["power_se"], d["1.0"]["fdr"],
            d["3.0"]["power"], CI*d["3.0"]["power_se"], d["10.0"]["power"], CI*d["10.0"]["power_se"], d["10.0"]["fdr"]))
+    if "power_center" in d["1.0"]:
+        print("%-14s per-center nonpriv=%.2f | eps1 pw=%.2f | eps3 pw=%.2f | eps10 pw=%.2f±%.2f fdr=%.2f | eps100 pw=%.2f" %
+              ("", d["inf"]["power_center"], d["1.0"]["power_center"], d["3.0"]["power_center"],
+               d["10.0"]["power_center"], CI*d["10.0"]["power_center_se"], d["10.0"]["fdr_center"], d["100.0"]["power_center"]))

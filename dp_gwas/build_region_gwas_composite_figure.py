@@ -19,6 +19,9 @@ g = S["grids"]
 
 PCOL, FCOL = "#2166ac", "#b2182b"
 
+def letter(ax, s):   # panel letter, same placement as in the NYC figures
+    ax.text(-0.18, 1.04, s, transform=ax.transAxes, fontsize=15, fontweight="bold", va="bottom", ha="left")
+
 def series(block, xs, tag, field):
     return ([S[block]["%s|%s" % (x, tag)][field] for x in xs],
             [S[block]["%s|%s" % (x, tag)][field + "_se"] for x in xs])
@@ -61,18 +64,18 @@ fig, ax = plt.subplots(1, 3, figsize=(14, 4.1))
 h2 = g["h2"]
 pw, pwse = series("heritability", h2, "dp", "power"); fd, fdse = series("heritability", h2, "dp", "fdr")
 npw, _ = series("heritability", h2, "nodp", "power")
-twin_panel(ax[0], h2, pw, pwse, fd, fdse, npw, r"Top per-region heritability $h^2_{\max}$", "Heritability", "left")
+twin_panel(ax[0], h2, pw, pwse, fd, fdse, npw, r"Top per-region heritability $h^2_{\max}$", "Heritability", "left"); letter(ax[0], "A")
 
 # (B) number of centers -- power only
 nc = g["ncent"]
 pw, pwse = series("centers", nc, "dp", "power"); npw, _ = series("centers", nc, "nodp", "power")
-power_panel(ax[1], nc, pw, pwse, npw, "Number of centers $n$", "Federation size", "right")
+power_panel(ax[1], nc, pw, pwse, npw, "Number of centers $n$", "Federation size", "right"); letter(ax[1], "B")
 
 # (C) cohort size -- power + FDR
 nn = g["ncoh"]
 pw, pwse = series("cohort", nn, "dp", "power"); fd, fdse = series("cohort", nn, "dp", "fdr")
 npw, _ = series("cohort", nn, "nodp", "power")
-twin_panel(ax[2], nn, pw, pwse, fd, fdse, npw, "Cohort size $N$", "Cohort size", "left")
+twin_panel(ax[2], nn, pw, pwse, fd, fdse, npw, "Cohort size $N$", "Cohort size", "left"); letter(ax[2], "C")
 
 fig.tight_layout()
 out = os.path.join(args.out_dir, "gwas.pdf")

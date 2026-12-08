@@ -9,8 +9,9 @@ The repository reproduces every figure of the paper:
   Figure 2) and its appendix companions (runtime comparison, advanced-cancer cohort), from
   `clinical_trials.ipynb` and the `dpsl/` library;
 - the differentially private genetic association study on the New York City hospital
-  federation (Section 4.2, Figure 3) and its appendix sweeps (Figures EC.3 to EC.5), from the
-  `dp_gwas/` package.
+  federation (Section 4.2, Figure 3) and its appendix companions (parameter sweeps, Figure EC.3;
+  topology robustness, Figure EC.4; neighborhood-size sweep, Figure EC.5), from the `dp_gwas/`
+  package.
 
 ## Setup
 
@@ -52,9 +53,8 @@ Outputs land in `figures/`. `./reproduce.sh paper` copies the figures the manusc
 | Figure 2 (ACTG adjusted analysis A-D, heterogeneity E-G) | `clinical_trials.ipynb`, "Adjusted figures" cells + "Assemble" cell | `figures/clinical_trials_adjusted_labeled.pdf` | `clinical` |
 | Figure EC runtime comparison | `clinical_trials.ipynb`, "Runtime plots" cell | `figures/runtime_atsg.pdf`, `runtime_tmb_composite.pdf` | `clinical` |
 | Figure EC cancer cohort (Samstein et al. 2019) | `clinical_trials.ipynb`, "TMB cohort" cell + "Assemble" cell | `figures/tmb_adjusted_labeled.pdf` | `clinical` |
-| Figure 3 and Figure EC.5 (NYC federation, 100 replicates) | `dp_gwas/run_nyc_region_experiment.py` then `build_nyc_region_figure.py` | `figures/gwas_hospitals_1.pdf`, `gwas_hospitals_2.pdf` | `gwas-fig3` (rerun) / `gwas-figures` (cached) |
-| Figure EC.3 (region-SKAT mechanism demo) | `dp_gwas/run_region_experiment.py` | `figures/gwas_region_skat.pdf` | `gwas-ec3` |
-| Figure EC.4 (parameter sweeps, 12 replicates) | `dp_gwas/run_region_gwas_composite.py` then `build_region_gwas_composite_figure.py` | `figures/gwas.pdf` | `gwas-ec4` (rerun) / `gwas-figures` (cached) |
+| Figure 3, Figure EC.4 and Figure EC.5 (NYC federation, 100 replicates) | `dp_gwas/run_nyc_region_experiment.py` then `build_nyc_region_figure.py` | `figures/gwas_hospitals_1.pdf`, `gwas_hospitals_2.pdf`, `gwas_hospitals_knn.pdf` | `gwas-nyc` (rerun) / `gwas-figures` (cached) |
+| Figure EC.3 (parameter sweeps, 12 replicates) | `dp_gwas/run_region_gwas_composite.py` then `build_region_gwas_composite_figure.py` | `figures/gwas.pdf` | `gwas-sweeps` (rerun) / `gwas-figures` (cached) |
 
 **Cached results.** `results/nyc_region.json` (+ `nyc_region_raw.json` and the per-replicate
 checkpoints in `results/nyc_region_reps/`) and `results/region_composite.json` are the exact
@@ -65,6 +65,13 @@ parallel replicates (default 4, about 2.5 GB of RAM each).
 
 **Seeds.** All random streams are seeded from the replicate index, so results are reproducible up
 to floating-point differences across BLAS builds and `msprime` versions.
+
+**Privacy mechanism.** Both GWAS drivers release, at every center, the clipped weighted score vector
+with Laplace noise (Theorem EC.5 of the paper; `dp_gwas/region_skat.py` documents the mechanism).
+The clipping constant `C1` is fixed before any replicate is simulated, on an independent pilot
+simulation with its own seeds, and is stored in `results/*.json`; genotypes are standardized with
+a public reference panel and phenotypes with fixed reference values, so that each individual's
+contribution depends on that individual only.
 
 ## Layout
 
