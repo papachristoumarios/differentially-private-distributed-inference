@@ -100,7 +100,7 @@ def make_knn_fig(out):
     for ax in (axA, axB):
         ax.set_xscale("log"); ax.set_xlabel(r"Privacy budget $\varepsilon$"); ax.grid(False)
         ax.spines["top"].set_visible(False); ax.spines["right"].set_visible(False)
-    axA.legend(loc="upper left", frameon=False, fontsize=9)
+    axB.legend(loc="upper left", frameon=False, fontsize=9)   # legend in the FDR panel, whose upper half is empty
     fig.tight_layout(); fig.savefig(out, bbox_inches="tight"); print("saved", out)
 
 plt.rcParams.update({"font.size": 13, "axes.labelsize": 14, "axes.titlesize": 14,
